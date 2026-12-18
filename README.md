@@ -1,2 +1,69 @@
-# Plot
-Data plotting related to research
+# Spectra Lab
+
+Plot, correct and fit XRD, Raman, PL and UV-Vis data in the browser, compared against a reference library of common oxides.
+
+The whole app is one file, `index.html`. Download it and open it in a browser. Nothing is installed and no data leaves your computer. The plotting library is included in the file, so it also works offline.
+
+## Tabs
+
+| Tab | What it does |
+|---|---|
+| **XRD** | 2θ patterns with reference stick patterns, Cu Kα₂ stripping, peak fitting, crystallite size (Scherrer and Williamson–Hall) and lattice parameters |
+| **Raman** | Spectra with reference Raman modes, baseline removal and peak fitting |
+| **PL** | Spectra in wavelength or energy (with the Jacobian intensity correction), reference emission bands and peak fitting |
+| **UV-Vis** | Absorbance, transmittance or reflectance spectra and band gaps from Tauc plots (see below) |
+
+All tabs share smoothing, baseline correction, normalisation, figure styling and export.
+
+## UV-Vis and band gaps
+
+**Data.** Each file is marked as absorbance, transmittance or reflectance. The type is detected from the file when possible, and you can change it under *Data files*. Transmittance and reflectance can be fractions or percentages; percentages are recognised from the values.
+
+**Plot as:**
+- as measured
+- absorbance: A = −log₁₀T for transmittance data
+- Kubelka–Munk F(R) = (1−R)²/2R for diffuse reflectance (powders)
+- absorption coefficient α = 2.303·A/d, using the film thickness you enter. This ignores reflection losses at the film surfaces.
+
+The x axis can be wavelength (nm) or photon energy (eV), with E = 1239.84/λ.
+
+**Tauc plot.** The *Tauc plot* view plots (Q·hν)^n against hν, where Q is α, A or F(R):
+
+| Transition | n |
+|---|---|
+| direct allowed | 2 |
+| indirect allowed | ½ |
+| direct forbidden | ⅔ |
+| indirect forbidden | ⅓ |
+
+The band gap E_g is where the straight-line fit to the absorption edge meets the energy axis. You can set the transition for all spectra at once, or for each spectrum in the results table.
+
+- **Automatic fit range:** *Find the linear region automatically* picks the steepest straight part of the edge for each spectrum and widens it while the fit stays linear (R² ≥ 0.99).
+- **Manual fit range:** enter *Linear fit from / to* (eV) yourself.
+- **Baseline correction (optional):** E_g is taken where the edge fit meets a line through the sub-gap region, not the zero line. This helps when there is absorption below the gap from defects or scattering.
+- **Reference value:** a literature band gap for the selected material and phase is shown as a dotted line. Measured gaps shift with crystallite size, defects, doping and the analysis method, so treat it as a guide.
+
+**Results.** The table gives E_g, the baseline-corrected E_g, the edge wavelength, the fit range and R². *Copy results* copies the table for pasting into a spreadsheet. *Download Tauc data (CSV)* saves the plotted points and fits.
+
+## Files you can load
+
+`.xy`, `.txt`, `.csv`, `.dat`, `.asc`, `.xrdml`, `.ras` and `.uxd`. You can load several files at once.
+
+- **Separators:** columns can be separated by tabs, spaces, commas or semicolons.
+- **Decimal commas:** files with decimal commas (`20,5⇥1000,25`) are read correctly.
+- **Text encodings:** UTF-8, UTF-16 (Windows "Unicode text") and Windows-1252 files are all read.
+- **Several y columns:** a file with more than one y column becomes one spectrum per column.
+- **Binary formats** (Bruker `.raw`/`.brml`, Renishaw `.wdf`, `.spc`) and Excel workbooks can't be read. Export them as `.xy`, `.txt` or `.csv` from the instrument software or Excel first.
+
+## Saving work
+
+- **In the browser:** your files and settings are remembered when there is room. If there isn't, the app tells you.
+- **As a file:** *Project › Save project* writes a `.json` file holding your spectra, settings and custom phases. You can open it on another computer.
+
+## Export
+
+Figures export as PNG (up to 4×, about 300 dpi at journal width) or SVG for editing in Inkscape or Illustrator. The processed data export as CSV.
+
+## Reference library
+
+The library holds TiO₂ (anatase, rutile, brookite), ZnO, CeO₂, SnO₂, Fe₂O₃, Fe₃O₄, ZrO₂, Al₂O₃, SiO₂, NiO, CuO, Cu₂O, Co₃O₄, MgO, WO₃, MoO₃, In₂O₃, SrTiO₃, BaTiO₃, Si and carbon. You can add your own phases, which are saved in the browser and in project files.
