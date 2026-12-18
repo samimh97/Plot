@@ -155,6 +155,8 @@ h3{margin:6px 0 0;font-size:15px;font-weight:700}
 .ds .mv{display:flex;gap:2px}
 .ds .mv button{width:34px;height:34px;border:1px solid var(--ln);background:var(--pl);border-radius:6px;cursor:pointer;padding:0}
 .ds small{grid-column:3/5;color:var(--mut);font-size:13px;margin-top:-4px;overflow-wrap:anywhere}
+.cpk{display:flex;gap:6px;align-items:center}.cpk input[type=color]{flex:1;min-width:0;height:38px;padding:2px;border:1px solid var(--ln);border-radius:6px;background:var(--bg)}
+i.un{font-style:normal}
 .ds select.qs,select.qs{width:auto;min-height:30px;padding:2px 6px;font-size:13px;margin-left:6px}
 </style>
   <label class="drop" id="drop">
@@ -247,23 +249,45 @@ h3{margin:6px 0 0;font-size:15px;font-weight:700}
   <label class="f"><span>X axis</span><input type="text" id="xt"></label>
   <label class="f"><span>Y axis</span><input type="text" id="yt"></label>
   <label class="ck"><input type="checkbox" data-p="yticks"> Show y-axis numbers (usually hidden for a.u.)</label>
+  <h3>Journal style</h3>
+  <label class="f"><span>Style</span><select data-p="jour" id="jour"><option value="">Custom size (pixels)</option></select></label>
+  <p class="note" id="jourNote"></p>
+  <h3>Text</h3>
   <div class="row">
     <label class="f"><span>Font</span><select data-p="font"><option>Arial</option><option>Helvetica</option><option value="Times New Roman">Times New Roman</option><option>Calibri</option><option>Verdana</option></select></label>
-    <label class="f"><span>Font size</span><input type="number" step="1" data-p="fs"></label>
+    <label class="f"><span>Font size <i class="un"></i></span><input type="number" step="0.5" min="1" data-p="fs"></label>
   </div>
   <div class="row">
-    <label class="f"><span>Line width</span><input type="number" step="0.2" data-p="lw"></label>
+    <label class="f"><span>Axis title size <i class="un"></i></span><input type="number" step="0.5" min="1" data-p="asz" data-auto="1"></label>
+    <label class="f"><span>Tick label size <i class="un"></i></span><input type="number" step="0.5" min="1" data-p="tsz" data-auto="1"></label>
+  </div>
+  <div class="row">
+    <label class="f"><span>Legend size <i class="un"></i></span><input type="number" step="0.5" min="1" data-p="lsz" data-auto=".875"></label>
+    <label class="f"><span>Annotation size <i class="un"></i></span><input type="number" step="0.5" min="1" data-p="nsz" data-auto=".75" title="Peak labels, the reference name and the band gap reference"></label>
+  </div>
+  <p class="note">Leave a size empty to follow the font size.</p>
+  <h3>Lines and colours</h3>
+  <div class="row">
+    <label class="f"><span>Line width <i class="un"></i></span><input type="number" step="0.1" min="0.1" data-p="lw"></label>
     <label class="f"><span>Colours</span><select data-p="pal"><option value="vivid">vivid</option><option value="cb">colour-blind safe</option><option value="seq">sequential (series)</option><option value="gray">greyscale</option><option value="black">all black</option></select></label>
   </div>
+  <p class="note">Text and axis colours. “Auto” follows the text colour; curve names beside the curves keep each curve’s colour.</p>
+  <div class="row" id="tcols"></div>
+  <div class="btns"><button class="btn sm" id="bTcReset">All text black</button></div>
   <label class="ck"><input type="checkbox" data-p="box"> Closed frame, ticks inside (journal style)</label>
   <label class="ck"><input type="checkbox" data-p="grid"> Grid lines</label>
   <h3>Export size</h3>
-  <div class="row3">
+  <div class="row3" data-jour="1">
+    <label class="f"><span>Width mm</span><input type="number" step="1" min="10" data-p="jw"></label>
+    <label class="f"><span>Height mm</span><input type="number" step="1" min="10" data-p="jh"></label>
+    <label class="f"><span>PNG resolution</span><select data-p="dpi" data-num><option value="300">300 dpi</option><option value="600">600 dpi</option><option value="1200">1200 dpi (line art)</option></select></label>
+  </div>
+  <div class="row3" data-jour="0">
     <label class="f"><span>Width px</span><input type="number" step="50" data-p="w"></label>
     <label class="f"><span>Height px</span><input type="number" step="50" data-p="h"></label>
     <label class="f"><span>Scale</span><select data-p="scale" data-num><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
   </div>
-  <p class="note">An 800 × 600 figure at 4× is 3200 × 2400 px ≈ 300 dpi at 27 cm wide. SVG stays vector for editing in Inkscape/Illustrator.</p>
+  <p class="note" id="expNote"></p>
 </div>
 </details>
 
@@ -474,7 +498,7 @@ const DEF={
   fit:{from:'',to:'',centers:'',prof:'g',cmode:'tol',ctol:10,w0:40,bg:'const',K:0.9,inst:0}},
  PL:{unit:'nm',jac:true,tol:12,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:6,alsP:0.01,poly:2,snipW:150,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'g',cmode:'tol',ctol:10,w0:40,bg:'const',K:0.9,inst:0}}};
-const PDEF={mode:'stack',offset:90,rev:false,legend:'tr',legXY:null,ref:'sticks',labels:true,xt:{},yt:{},yticks:false,font:'Arial',fs:16,lw:1.6,pal:'vivid',box:true,grid:false,w:1000,h:750,scale:3};
+const PDEF={mode:'stack',offset:90,rev:false,legend:'tr',legXY:null,ref:'sticks',labels:true,xt:{},yt:{},yticks:false,font:'Arial',fs:16,lw:1.6,pal:'vivid',box:true,grid:false,w:1000,h:750,scale:3,jour:'',jw:'',jh:'',dpi:600,asz:'',tsz:'',lsz:'',nsz:'',cTxt:'',cAx:'',cTk:'',cLg:'',cAn:'',cLn:''};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let state={type:'XRD',mat:{XRD:0,Raman:0,PL:0,UV:0},ph:{XRD:0,Raman:0,PL:0,UV:0},per:clone(DEF),plot:clone(PDEF),view:'data'};
 let datasets=[],custom=[],fits={},seq=1,peakCache={};
@@ -680,19 +704,38 @@ function defY(){if(state.type==='UV')return uvY();return cur().norm!=='none'?'No
 const xKey=()=>state.type+(state.type==='PL'?cur().unit:state.type==='UV'?cur().xu:'');
 const xTitle=()=>state.plot.xt[xKey()]||defX();
 const yTitle=()=>state.plot.yt[state.type]||defY();
-function axisStyle(){const P=state.plot;return{showline:true,linecolor:'#000',linewidth:1.3,mirror:P.box?'ticks':false,ticks:P.box?'inside':'outside',ticklen:6,tickwidth:1.2,tickcolor:'#000',showgrid:P.grid,gridcolor:'#e5e5e5',zeroline:false,automargin:true}}
-function buildLayout(rows,xr,xt){const P=state.plot,ax=axisStyle(),L={font:{family:P.font+', Arial, sans-serif',size:+P.fs||16,color:'#000'},paper_bgcolor:'#fff',plot_bgcolor:'#fff',
- margin:{l:P.yticks?70:45,r:20,t:24,b:60},showlegend:false,annotations:[],shapes:[],hovermode:'closest'};
+// Journal styles: column widths (mm) and text size (pt) as commonly published in author guidelines.
+const JOUR={acs1:{n:'ACS, single column (8.25 cm)',w:82.5,pt:8},acs2:{n:'ACS, double column (17.8 cm)',w:177.8,pt:8},
+ els1:{n:'Elsevier, single column (9 cm)',w:90,pt:8},els2:{n:'Elsevier, double column (19 cm)',w:190,pt:8},
+ rsc1:{n:'RSC, single column (8.3 cm)',w:83,pt:8},rsc2:{n:'RSC, double column (17.1 cm)',w:171,pt:8},
+ nat1:{n:'Nature, single column (8.9 cm)',w:89,pt:7,box:false},nat2:{n:'Nature, double column (18.3 cm)',w:183,pt:7,box:false},
+ slide:{n:'Slide (25 cm, 18 pt)',w:250,pt:18,lw:2,box:false}};
+const TCOL=[['cTxt','All text'],['cAx','Axis titles'],['cTk','Tick labels'],['cLg','Legend'],['cAn','Annotations'],['cLn','Axis lines and ticks']];
+// Export size: a journal style exports at its printed size (CSS px at 96 per inch, sizes in pt); custom exports at w × h px.
+function expSize(){const P=state.plot,J=JOUR[P.jour];if(J){const wm=+P.jw>0?+P.jw:J.w,hm=+P.jh>0?+P.jh:Math.round(wm*.75*10)/10;
+  return{j:J,wm,hm,w:Math.round(wm/25.4*96),h:Math.round(hm/25.4*96),scale:(+P.dpi||600)/96,dpi:+P.dpi||600}}
+ return{j:null,w:+P.w||1000,h:+P.h||750,scale:+P.scale||3}}
+let EXP=null,Zc=null;  // EXP is set while the export figure is built
+// Sizes for the current render. u turns a size the user typed (pt for journal styles, px for custom) into px;
+// g scales the fixed parts (tick length, axis lines, margins). On screen everything is scaled so the plot previews the exported figure.
+function sty(){const P=state.plot,E=expSize();let z=1;if(!EXP){const el=$('#plot'),cw=el.clientWidth,ch=el.clientHeight;if(cw>0&&ch>0)z=Math.max(.5,Math.min(cw/E.w,ch/E.h))}
+ const k=E.j?96/72:1,u=k*z,g=(E.j?k/2:1)*z,fs=+P.fs>0?+P.fs:E.j?E.j.pt:16,v=(key,d)=>(+P[key]>0?+P[key]:d)*u,t=P.cTxt||'#000000';
+ return{E,u,g,fs:fs*u,as:v('asz',fs),ts:v('tsz',fs),ls:v('lsz',fs*.875),ns:v('nsz',fs*.75),lw:(+P.lw>0?+P.lw:E.j?1:1.5)*u,
+  cTxt:t,cAx:P.cAx||t,cTk:P.cTk||t,cLg:P.cLg||t,cAn:P.cAn||t,cLn:P.cLn||'#000000'}}
+function axisStyle(){const P=state.plot,Z=Zc;return{showline:true,linecolor:Z.cLn,linewidth:1.3*Z.g,mirror:P.box?'ticks':false,ticks:P.box?'inside':'outside',ticklen:6*Z.g,tickwidth:1.2*Z.g,tickcolor:Z.cLn,tickfont:{size:Z.ts,color:Z.cTk},showgrid:P.grid,gridcolor:'#e5e5e5',gridwidth:Z.g,zeroline:false,automargin:true}}
+function paint(el,data,L,cfg){if(!EXP)Plotly.react(el,data,L,cfg)}
+function buildLayout(rows,xr,xt){const P=state.plot,Z=Zc,ax=axisStyle(),L={font:{family:P.font+', Arial, sans-serif',size:Z.fs,color:Z.cTxt},paper_bgcolor:'#fff',plot_bgcolor:'#fff',
+ margin:{l:(P.yticks?70:45)*Z.g,r:20*Z.g,t:24*Z.g,b:60*Z.g},showlegend:false,annotations:[],shapes:[],hovermode:'closest'};
  const wts=rows.map(r=>r.w),gap=0.025,tot=sum(wts);let top=1;const avail=1-gap*(rows.length-1);
  rows.forEach((r,i)=>{const h=avail*r.w/tot,k=i===0?'':String(i+1);const dom=[Math.max(0,top-h),top];top=top-h-gap;
-  L['xaxis'+k]={...ax,range:xr,anchor:'y'+k,showticklabels:i===rows.length-1,title:i===rows.length-1?{text:xt||xTitle(),standoff:8}:undefined};if(i>0)L['xaxis'+k].matches='x';
-  L['yaxis'+k]={...ax,domain:dom,anchor:'x'+k,showticklabels:r.ref?false:!!P.yticks,ticks:r.ref?'':ax.ticks,title:r.yt?{text:r.yt,standoff:6}:undefined,fixedrange:false,range:r.yr};
+  L['xaxis'+k]={...ax,range:xr,anchor:'y'+k,showticklabels:i===rows.length-1,title:i===rows.length-1?{text:xt||xTitle(),standoff:8*Z.g,font:{size:Z.as,color:Z.cAx}}:undefined};if(i>0)L['xaxis'+k].matches='x';
+  L['yaxis'+k]={...ax,domain:dom,anchor:'x'+k,showticklabels:r.ref?false:!!P.yticks,ticks:r.ref?'':ax.ticks,title:r.yt?{text:r.yt,standoff:6*Z.g,font:{size:Z.as,color:Z.cAx}}:undefined,fixedrange:false,range:r.yr};
   r.traces.forEach(t=>{t.xaxis='x'+k;t.yaxis='y'+k});r.axk=k});
  return L}
 function legendCfg(L){const P=state.plot;const pos={tr:{x:.98,y:.98,xanchor:'right',yanchor:'top'},tl:{x:.02,y:.98,xanchor:'left',yanchor:'top'},out:{x:1.02,y:1,xanchor:'left',yanchor:'top'},below:{orientation:'h',x:.5,xanchor:'center',y:-.14,yanchor:'top'}};
  let lg=pos[P.legend];if(P.legend==='custom')lg=P.legXY?{x:P.legXY.x,y:P.legXY.y,xanchor:'left',yanchor:'top'}:pos.tr;
- if(!lg)return;L.showlegend=true;L.legend={...lg,bgcolor:'rgba(255,255,255,0.7)',borderwidth:0,font:{size:(+P.fs||16)-2},tracegroupgap:2};
- if(P.mode==='stack'&&!P.rev)L.legend.traceorder='reversed';if(P.legend==='out')L.margin.r=180;if(P.legend==='below')L.margin.b=110}
+ if(!lg)return;L.showlegend=true;L.legend={...lg,bgcolor:'rgba(255,255,255,0.7)',borderwidth:0,font:{size:Zc.ls,color:Zc.cLg},tracegroupgap:2};
+ if(P.mode==='stack'&&!P.rev)L.legend.traceorder='reversed';if(P.legend==='out')L.margin.r=180*Zc.g;if(P.legend==='below')L.margin.b=110*Zc.g}
 let plotReady=false,lastFig=null;
 function draw(){
  const el=$('#plot');if(!window.Plotly){return}
@@ -702,14 +745,14 @@ function draw(){
  const em=el.querySelector('.empty');if(em)em.remove();
  if(state.type==='UV')renderTauc();
  if(state.view==='tauc'&&state.type==='UV'){drawTauc();return}
- const P=state.plot,S=cur(),n=list.length;let pr=list.map((d,i)=>({d,i,...proc(d)})).filter(o=>o.x.length);
+ const P=state.plot,S=cur(),n=list.length;Zc=sty();const Z=Zc;let pr=list.map((d,i)=>({d,i,...proc(d)})).filter(o=>o.x.length);
  const order=P.rev?pr.slice().reverse():pr;
  let span=0;pr.forEach(o=>{const v=o.base?o.y:o.y;span=Math.max(span,amax(v)-Math.min(amin(v),0))});
  const step=(+P.offset||0)/100*span;
  let xmin=Infinity,xmax=-Infinity;pr.forEach(o=>{xmin=Math.min(xmin,o.x[0]);xmax=Math.max(xmax,o.x[o.x.length-1])});
  const xr=[S.xmin!==''?+S.xmin:xmin,S.xmax!==''?+S.xmax:xmax];
  const rf=P.ref==='none'?[]:refs().filter(r=>r.x>=xr[0]&&r.x<=xr[1]);
- const rows=[];const lw=+P.lw||1.5;
+ const rows=[];const lw=Z.lw;
  const mk=(o,off)=>{const col=colorOf(o.d,o.i,n);const t=[{x:o.x,y:o.y.map(v=>v+off),type:'scatter',mode:'lines',name:o.d.name,line:{color:col,width:lw},hovertemplate:'%{x:.3f}, %{customdata:.4g}<extra>'+esc(o.d.name)+'</extra>',customdata:o.y}];
   if(o.base)t.push({x:o.x,y:o.base.map(v=>v+off),type:'scatter',mode:'lines',line:{color:col,width:lw,dash:'dash'},showlegend:false,hoverinfo:'skip'});return t};
  const offs=new Map();
@@ -718,34 +761,34 @@ function draw(){
  if(P.mode==='panels'){const mid=Math.floor((rows.length-1)/2);rows[mid].yt=yTitle()}
  const sticks=P.ref==='sticks'&&state.type==='XRD'&&rf.length;
  if(sticks){const xs=[],ys=[];rf.forEach(r=>{xs.push(r.x,r.x,null);ys.push(0,r.I,null)});const ph=curPhase();
-  rows.push({w:P.mode==='panels'?0.55:0.2,ref:true,yr:[0,115],traces:[{x:xs,y:ys,type:'scatter',mode:'lines',line:{color:'#000',width:1.6},name:ph.n+' ref.',hoverinfo:'skip',showlegend:false}]})}
+  rows.push({w:P.mode==='panels'?0.55:0.2,ref:true,yr:[0,115],traces:[{x:xs,y:ys,type:'scatter',mode:'lines',line:{color:Z.cLn,width:1.6*Z.g},name:ph.n+' ref.',hoverinfo:'skip',showlegend:false}]})}
  const L=buildLayout(rows,xr);
- if(sticks){const k=rows[rows.length-1].axk;const ph=curPhase(),M=allMats()[state.mat[state.type]];L.annotations.push({xref:'x'+k+' domain',yref:'y'+k+' domain',x:0.99,y:0.95,xanchor:'right',yanchor:'top',showarrow:false,text:(M?M.m+' ':'')+esc(ph.n)+(ph.src?' ('+esc(ph.src)+')':''),font:{size:(+P.fs||16)-4}})}
- if(rf.length&&(P.ref==='lines'||(P.ref==='sticks'&&state.type!=='XRD'))){rf.forEach(r=>{L.shapes.push({type:'line',xref:'x',yref:'paper',x0:r.x,x1:r.x,y0:0,y1:1,line:{color:'#888',width:1,dash:'dot'},layer:'below'})})}
+ if(sticks){const k=rows[rows.length-1].axk;const ph=curPhase(),M=allMats()[state.mat[state.type]];L.annotations.push({xref:'x'+k+' domain',yref:'y'+k+' domain',x:0.99,y:0.95,xanchor:'right',yanchor:'top',showarrow:false,text:(M?M.m+' ':'')+esc(ph.n)+(ph.src?' ('+esc(ph.src)+')':''),font:{size:Z.ns,color:Z.cAn}})}
+ if(rf.length&&(P.ref==='lines'||(P.ref==='sticks'&&state.type!=='XRD'))){rf.forEach(r=>{L.shapes.push({type:'line',xref:'x',yref:'paper',x0:r.x,x1:r.x,y0:0,y1:1,line:{color:'#888',width:Z.g,dash:'dot'},layer:'below'})})}
  // peak labels on top curve
  if(P.labels&&rf.length){const top=P.mode==='panels'?order[0]:(P.mode==='stack'?(P.rev?order[0]:order[order.length-1]):order[0]);
   const det=findPeaks(top.x,top.y,+S.prom||4);const tol=+S.tol||0;const used=new Set();const k=rows.findIndex(r=>r.o===top||!r.o);const ax=rows[Math.max(0,k)].axk;
   const ymax=amax(top.y),ymin=amin(top.y);
   const lab=[];rf.filter(r=>state.type!=='XRD'||r.I>=8).forEach(r=>{const p=nearest(det,r.x);if(!p||Math.abs(p.x-r.x)>tol||used.has(p))return;used.add(p);lab.push({p,r})});
   lab.sort((a,b)=>a.p.x-b.p.x);const gap=(xr[1]-xr[0])*0.035;const cl=[];lab.forEach(o=>{const g=cl[cl.length-1];if(state.type==='XRD'&&g&&o.p.x-g[g.length-1].p.x<gap)g.push(o);else cl.push([o])});
-  cl.forEach(g=>{const yb=Math.max(...g.map(o=>interp(top.x,top.y,o.p.x)));g.forEach((o,j)=>{o.yb=yb;o.ys=4+j*((+P.fs||16)-2)})});
+  cl.forEach(g=>{const yb=Math.max(...g.map(o=>interp(top.x,top.y,o.p.x)));g.forEach((o,j)=>{o.yb=yb;o.ys=4*Z.g+j*Z.ns*1.25})});
   lab.forEach(({p,r,yb,ys})=>{
-   L.annotations.push({x:p.x,y:yb+offs.get(top),xref:'x'+ax,yref:'y'+ax,text:state.type==='XRD'?'('+r.l+')':r.l,showarrow:false,yanchor:'bottom',yshift:ys,font:{size:(+P.fs||16)-4},textangle:state.type==='XRD'?0:-90})})}
+   L.annotations.push({x:p.x,y:yb+offs.get(top),xref:'x'+ax,yref:'y'+ax,text:state.type==='XRD'?'('+r.l+')':r.l,showarrow:false,yanchor:'bottom',yshift:ys,font:{size:Z.ns,color:Z.cAn},textangle:state.type==='XRD'?0:-90})})}
  legendCfg(L);
  if(P.legend==='curve'){L.showlegend=false;order.forEach(o=>{const xe=xr[1]-(xr[1]-xr[0])*0.01;const i=order.indexOf(o);const ax=P.mode==='panels'?rows[i].axk:rows[0].axk;
   const yy=interp(o.x,o.y,Math.min(xe,o.x[o.x.length-1]))+offs.get(o);
-  L.annotations.push({x:xe,y:yy,xref:'x'+ax,yref:'y'+ax,text:o.d.name,showarrow:false,xanchor:'right',yanchor:'bottom',yshift:6,font:{color:colorOf(o.d,o.i,n),size:(+P.fs||16)-2}})})}
+  L.annotations.push({x:xe,y:yy,xref:'x'+ax,yref:'y'+ax,text:o.d.name,showarrow:false,xanchor:'right',yanchor:'bottom',yshift:6*Z.g,font:{color:P.cLg||colorOf(o.d,o.i,n),size:Z.ls}})})}
  lastFig={data:rows.flatMap(r=>r.traces),layout:L};
- Plotly.react(el,lastFig.data,L,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage','lasso2d','select2d','autoScale2d'],edits:{legendPosition:true,annotationPosition:true}});
- if(!plotReady){plotReady=true;el.on('plotly_relayout',ev=>{if(ev['legend.x']!=null){state.plot.legXY={x:ev['legend.x'],y:ev['legend.y']};state.plot.legend='custom';syncUI();save()}})}}
+ paint(el,lastFig.data,L,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage','lasso2d','select2d','autoScale2d'],edits:{legendPosition:true,annotationPosition:true}});
+ if(!plotReady&&!EXP){plotReady=true;el.on('plotly_relayout',ev=>{if(ev['legend.x']!=null){state.plot.legXY={x:ev['legend.x'],y:ev['legend.y']};state.plot.legend='custom';syncUI();save()}})}}
 function drawFit(){const F=fits[state.type],R=F.res.find(r=>r.id===F.sel)||F.res[0];const el=$('#plot');const em=el.querySelector('.empty');if(em)em.remove();
- const P=state.plot,lw=+P.lw||1.5,res=R.fit;const tr=[{x:res.x,y:res.y,type:'scatter',mode:'markers',marker:{size:4,color:'#777'},name:'data: '+R.name}];
- const cols=PAL.cb;res.peaks.forEach((p,k)=>{const top=res.x.map((v,i)=>res.bg[i]+p.comp[i]);tr.push({x:[...res.x,...res.x.slice().reverse()],y:[...top,...res.bg.slice().reverse()],type:'scatter',mode:'lines',fill:'toself',fillcolor:hexA(cols[k%cols.length],0.25),line:{color:cols[k%cols.length],width:1},name:'peak '+(k+1)+' @ '+fmt(p.c,state.type==='XRD'?3:1),hoverinfo:'name'})});
- if(F.cfg.bg!=='none')tr.push({x:res.x,y:res.bg,type:'scatter',mode:'lines',line:{color:'#999',width:1,dash:'dash'},name:'background'});
- tr.push({x:res.x,y:res.fit,type:'scatter',mode:'lines',line:{color:'#d1311f',width:lw+0.4},name:'fit (R² = '+fmt(res.r2,4)+')'});
- const resid=res.y.map((v,i)=>v-res.fit[i]);const rows=[{w:1,traces:tr,yt:yTitle()},{w:0.25,traces:[{x:res.x,y:resid,type:'scatter',mode:'lines',line:{color:'#000',width:1},name:'residual',showlegend:false}],yt:'Resid.'}];
- const L=buildLayout(rows,[res.x[0],res.x[res.x.length-1]]);L.yaxis2.showticklabels=false;L.shapes.push({type:'line',xref:'x2 domain',yref:'y2',x0:0,x1:1,y0:0,y1:0,line:{color:'#bbb',width:1}});legendCfg(L);if(L.legend)L.legend.traceorder='normal';if(state.plot.legend==='curve'||state.plot.legend==='none'){L.showlegend=true;L.legend={x:.98,y:.98,xanchor:'right',yanchor:'top',bgcolor:'rgba(255,255,255,.7)'}}
- lastFig={data:rows.flatMap(r=>r.traces),layout:L};Plotly.react(el,lastFig.data,L,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage','lasso2d','select2d']})}
+ const P=state.plot;Zc=sty();const Z=Zc,lw=Z.lw,res=R.fit;const tr=[{x:res.x,y:res.y,type:'scatter',mode:'markers',marker:{size:4*Z.g,color:'#777'},name:'data: '+R.name}];
+ const cols=PAL.cb;res.peaks.forEach((p,k)=>{const top=res.x.map((v,i)=>res.bg[i]+p.comp[i]);tr.push({x:[...res.x,...res.x.slice().reverse()],y:[...top,...res.bg.slice().reverse()],type:'scatter',mode:'lines',fill:'toself',fillcolor:hexA(cols[k%cols.length],0.25),line:{color:cols[k%cols.length],width:Z.g},name:'peak '+(k+1)+' @ '+fmt(p.c,state.type==='XRD'?3:1),hoverinfo:'name'})});
+ if(F.cfg.bg!=='none')tr.push({x:res.x,y:res.bg,type:'scatter',mode:'lines',line:{color:'#999',width:Z.g,dash:'dash'},name:'background'});
+ tr.push({x:res.x,y:res.fit,type:'scatter',mode:'lines',line:{color:'#d1311f',width:lw+0.4*Z.g},name:'fit (R² = '+fmt(res.r2,4)+')'});
+ const resid=res.y.map((v,i)=>v-res.fit[i]);const rows=[{w:1,traces:tr,yt:yTitle()},{w:0.25,traces:[{x:res.x,y:resid,type:'scatter',mode:'lines',line:{color:Z.cLn,width:Z.g},name:'residual',showlegend:false}],yt:'Resid.'}];
+ const L=buildLayout(rows,[res.x[0],res.x[res.x.length-1]]);L.yaxis2.showticklabels=false;L.shapes.push({type:'line',xref:'x2 domain',yref:'y2',x0:0,x1:1,y0:0,y1:0,line:{color:'#bbb',width:Z.g}});legendCfg(L);if(L.legend)L.legend.traceorder='normal';if(state.plot.legend==='curve'||state.plot.legend==='none'){L.showlegend=true;L.legend={x:.98,y:.98,xanchor:'right',yanchor:'top',bgcolor:'rgba(255,255,255,.7)',font:{size:Z.ls,color:Z.cLg}}}
+ lastFig={data:rows.flatMap(r=>r.traces),layout:L};paint(el,lastFig.data,L,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage','lasso2d','select2d']})}
 function hexA(h,a){const n=parseInt(h.slice(1),16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
 function updateStatus(list){const S=cur(),bits=[];bits.push('<b>'+list.length+'</b> of '+ofType().length+' '+tName()+' spectra shown');
  if(S.base!=='none')bits.push('baseline: '+({lin:'linear',poly:'polynomial',als:'ALS',snip:'SNIP'})[S.base]+(S.showBase?' (preview)':''));if(+S.smooth>1)bits.push('SG '+S.smooth+' pt');if(S.norm!=='none')bits.push('normalised');if(S.ka2&&state.type==='XRD')bits.push(isCu(S.lambda)?'Kα₂ stripped':'Kα₂ stripping needs a Cu source — not applied');
@@ -784,22 +827,22 @@ function taucFit(t){const S=state.per.UV,E=t.E,Y=t.T;if(E.length<5)return null;c
  return o}
 function taucY(L){const ts=new Set(L.map(transOf)),qs=new Set(L.map(qSym));if(ts.size!==1)return'Tauc function (a.u.)';
  const q=qs.size===1?[...qs][0]:'α',e=TX[[...ts][0]][2];return`(${q}·h<i>ν</i>)${e} `+(q==='α'?`(eV cm<sup>−1</sup>)${e}`:'(a.u.)')}
-function drawTauc(){const el=$('#plot'),P=state.plot,L=shown(),n=L.length,lw=+P.lw||1.5,tr=[];let x0=Infinity,x1=-Infinity,ytop=0,fitHi=-Infinity;
+function drawTauc(){const el=$('#plot'),P=state.plot,L=shown(),n=L.length;Zc=sty();const Z=Zc,lw=Z.lw,tr=[];let x0=Infinity,x1=-Infinity,ytop=0,fitHi=-Infinity;
  L.forEach((d,i)=>{const t=taucOf(d),f=taucFit(t),col=colorOf(d,i,n);if(!t.E.length)return;x0=Math.min(x0,t.E[0]);x1=Math.max(x1,t.E[t.E.length-1]);
   const Eg=f&&f.ok?(f.EgB??f.Eg):null;
   tr.push({x:t.E,y:t.T,type:'scatter',mode:'lines',name:d.name+(Eg!=null?` (E<sub>g</sub> = ${fmt(Eg,2)} eV)`:''),line:{color:col,width:lw},hovertemplate:'%{x:.3f} eV, %{y:.4g}<extra>'+esc(d.name)+'</extra>'});
   if(Eg!=null){const xe=f.hi+(f.hi-f.lo)*0.15;tr.push({x:[f.Eg,xe],y:[0,f.m*xe+f.b],type:'scatter',mode:'lines',line:{color:col,width:lw,dash:'dash'},showlegend:false,hoverinfo:'skip'});
    fitHi=Math.max(fitHi,f.hi);ytop=Math.max(ytop,f.m*xe+f.b);
    if(f.base){const bx=[f.base.lo,f.EgB];tr.push({x:bx,y:bx.map(v=>f.base.m*v+f.base.b),type:'scatter',mode:'lines',line:{color:col,width:lw*0.8,dash:'dot'},showlegend:false,hoverinfo:'skip'})}
-   tr.push({x:[Eg],y:[f.base?f.base.m*Eg+f.base.b:0],type:'scatter',mode:'markers',marker:{color:col,size:9,symbol:'diamond'},showlegend:false,hovertemplate:`E<sub>g</sub> = ${fmt(Eg,3)} eV<extra>${esc(d.name)}</extra>`})}
+   tr.push({x:[Eg],y:[f.base?f.base.m*Eg+f.base.b:0],type:'scatter',mode:'markers',marker:{color:col,size:9*Z.g,symbol:'diamond'},showlegend:false,hovertemplate:`E<sub>g</sub> = ${fmt(Eg,3)} eV<extra>${esc(d.name)}</extra>`})}
   else ytop=Math.max(ytop,amax(t.T))});
  if(!tr.length){Plotly.purge(el);el.innerHTML='<div class="empty">No UV-Vis data in range for a Tauc plot.</div>';lastFig=null;return}
  const xr=[x0,isFinite(fitHi)?Math.min(x1,fitHi+1.0):x1],rows=[{w:1,traces:tr,yt:taucY(L),yr:[0,(ytop||1)*1.15]}],Lay=buildLayout(rows,xr,'Photon energy h<i>ν</i> (eV)');
- const ph=curPhase();if(ph&&ph.eg&&P.ref!=='none'&&ph.eg[0]>=xr[0]&&ph.eg[0]<=xr[1]){Lay.margin.t=44;
-  Lay.shapes.push({type:'line',xref:'x',yref:'paper',x0:ph.eg[0],x1:ph.eg[0],y0:0,y1:1,line:{color:'#888',width:1,dash:'dot'},layer:'below'});
-  Lay.annotations.push({x:ph.eg[0],y:1,xref:'x',yref:'paper',yanchor:'bottom',showarrow:false,text:esc(ph.n)+', '+ph.eg[0]+' eV (ref.)',font:{size:(+P.fs||16)-4,color:'#666'}})}
- legendCfg(Lay);if(Lay.legend)Lay.legend.traceorder='normal';if(P.legend==='curve'){Lay.showlegend=true;Lay.legend={x:.02,y:.98,xanchor:'left',yanchor:'top',bgcolor:'rgba(255,255,255,.7)'}}
- lastFig={data:tr,layout:Lay};Plotly.react(el,tr,Lay,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage','lasso2d','select2d']})}
+ const ph=curPhase();if(ph&&ph.eg&&P.ref!=='none'&&ph.eg[0]>=xr[0]&&ph.eg[0]<=xr[1]){Lay.margin.t=44*Z.g;
+  Lay.shapes.push({type:'line',xref:'x',yref:'paper',x0:ph.eg[0],x1:ph.eg[0],y0:0,y1:1,line:{color:'#888',width:Z.g,dash:'dot'},layer:'below'});
+  Lay.annotations.push({x:ph.eg[0],y:1,xref:'x',yref:'paper',yanchor:'bottom',showarrow:false,text:esc(ph.n)+', '+ph.eg[0]+' eV (ref.)',font:{size:Z.ns,color:P.cAn||P.cTxt||'#666'}})}
+ legendCfg(Lay);if(Lay.legend)Lay.legend.traceorder='normal';if(P.legend==='curve'){Lay.showlegend=true;Lay.legend={x:.02,y:.98,xanchor:'left',yanchor:'top',bgcolor:'rgba(255,255,255,.7)',font:{size:Z.ls,color:Z.cLg}}}
+ lastFig={data:tr,layout:Lay};paint(el,tr,Lay,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage','lasso2d','select2d']})}
 function renderTauc(){const out=$('#tcOut'),S=state.per.UV,L=state.type==='UV'?shown():[];if(!L.length){out.innerHTML='';$('#tcSum').textContent='';return}
  const R=L.map(d=>({d,f:taucFit(taucOf(d))})),ok=R.filter(r=>r.f&&r.f.ok),Eg=f=>f.EgB??f.Eg,auto=S.tlo===''&&S.thi==='';
  $('#tcSum').textContent=ok.length===1?'Eg '+fmt(Eg(ok[0].f),2)+' eV':ok.length?ok.length+' band gaps':'';
@@ -815,14 +858,29 @@ function tcSummary(){const S=state.per.UV;return[['spectrum','transition','Eg_eV
 function target(el){if(el.dataset.s)return[cur(),el.dataset.s];if(el.dataset.f)return[cur().fit,el.dataset.f];if(el.dataset.p)return[state.plot,el.dataset.p];return null}
 function readVal(el){if(el.type==='checkbox')return el.checked;if(el.type==='number'||'num'in el.dataset)return el.value===''?'':+el.value;return el.value}
 let rT;function schedule(){clearTimeout(rT);rT=setTimeout(()=>{draw();save()},70)}
-document.addEventListener('input',e=>{const el=e.target,t=target(el);if(!t)return;t[0][t[1]]=readVal(el);
+document.addEventListener('input',e=>{const el=e.target,t=target(el);if(!t)return;const prev=t[0][t[1]];t[0][t[1]]=readVal(el);
+ if(el.dataset.p==='jour'){setJour(prev,state.plot.jour);syncUI();schedule();return}
  if(el.dataset.s==='unit'){const S=cur();S.tol=S.unit==='eV'?0.06:12;S.fit.ctol=S.unit==='eV'?0.05:10;S.fit.w0=S.unit==='eV'?0.2:40;S.xmin='';S.xmax='';S.fit.from='';S.fit.to='';S.fit.centers='';delete fits.PL;refreshAll();return}
  if(el.dataset.s==='lambda'){renderRef()}
  if(el.dataset.s==='xu'&&state.type==='UV'){const S=cur();S.xmin='';S.xmax='';syncUI()}
  condUI();if(el.dataset.f)return save();schedule()});
 function syncUI(){$$('[data-s],[data-f],[data-p]').forEach(el=>{const t=target(el);const v=t[0][t[1]];if(el.type==='checkbox')el.checked=!!v;else el.value=v??''});
  $('#xt').value=state.plot.xt[xKey()]||'';$('#xt').placeholder=defX().replace(/<\/?su[bp]>/g,'');$('#yt').value=state.plot.yt[state.type]||'';$('#yt').placeholder=defY();condUI()}
-function condUI(){const T=state.type,S=cur();
+// Choosing a journal style sets its font size and line width in pt; going back to custom restores the pixel defaults.
+// Per-element sizes are cleared when the units change (pt ↔ px).
+function setJour(prev,next){const P=state.plot,J=JOUR[next];if(J){P.fs=J.pt;P.lw=J.lw||1;P.box=J.box!==false;P.jw='';P.jh=''}else{P.fs=PDEF.fs;P.lw=PDEF.lw}
+ if(!!JOUR[prev]!==!!J)for(const k of['asz','tsz','lsz','nsz'])P[k]=''}
+function figUI(){const P=state.plot,E=expSize(),u=E.j?'(pt)':'(px)',fs=+P.fs>0?+P.fs:E.j?E.j.pt:16;
+ const sel=$('#jour');if(sel.options.length<2){sel.insertAdjacentHTML('beforeend',Object.entries(JOUR).map(([k,v])=>`<option value="${k}">${esc(v.n)}</option>`).join(''));sel.value=P.jour||''}
+ $$('i.un').forEach(i=>i.textContent=u);$$('[data-auto]').forEach(el=>el.placeholder=String(+(fs*+el.dataset.auto).toFixed(2)));
+ if(E.j){$('[data-p="jw"]').placeholder=E.j.w;$('[data-p="jh"]').placeholder=Math.round((+P.jw>0?+P.jw:E.j.w)*.75*10)/10}
+ $$('[data-jour]').forEach(el=>el.classList.toggle('hide',el.dataset.jour!==(E.j?'1':'0')));
+ $('#jourNote').textContent=E.j?`Sizes are in points at the printed size. The plot on screen is scaled to preview the exported figure. Check your journal’s current author guidelines before submission.`:'Sizes are in pixels of the exported image.';
+ $('#expNote').textContent=E.j?`Exports at ${fmt(E.wm/10,2)} × ${fmt(E.hm/10,2)} cm, ${P.font} ${fs} pt. PNG at ${E.dpi} dpi (${Math.round(E.w*E.scale)} × ${Math.round(E.h*E.scale)} px), or vector SVG at the same size for Inkscape or Illustrator.`:`Exports at ${E.w} × ${E.h} px; PNG at ${E.scale}× is ${E.w*E.scale} × ${E.h*E.scale} px. An 800 × 600 figure at 4× is ≈ 300 dpi at 27 cm wide. SVG stays vector for editing in Inkscape or Illustrator.`;
+ const C={cTxt:P.cTxt||'#000000'};for(const[k]of TCOL)C[k]=P[k]||(k==='cLn'?'#000000':C.cTxt);
+ const box=$('#tcols');if(!box.children.length)box.innerHTML=TCOL.map(([k,n])=>`<label class="f"><span>${n}</span><span class="cpk"><input type="color" data-tc="${k}" aria-label="${n} colour"><button type="button" class="btn sm" data-tca="${k}" title="Back to automatic">auto</button></span></label>`).join('');
+ for(const[k]of TCOL){const c=box.querySelector(`[data-tc="${k}"]`),b=box.querySelector(`[data-tca="${k}"]`);if(document.activeElement!==c)c.value=C[k];b.disabled=!P[k];b.textContent=P[k]?'auto':'(auto)'}}
+function condUI(){const T=state.type,S=cur();figUI();
  $$('[data-only]').forEach(el=>el.classList.toggle('hide',!el.dataset.only.split(',').includes(T)));
  $$('[data-show]').forEach(el=>{const [k,v]=el.dataset.show.split(':');el.classList.toggle('hide',String(S[k])!==v)});
  $$('[data-hide]').forEach(el=>{const [k,v]=el.dataset.hide.split(':');el.classList.toggle('hide',String(S[k])===v)});
@@ -834,6 +892,10 @@ function condUI(){const T=state.type,S=cur();
  $('#vFit').disabled=!fits[T];const vw=state.view==='fit'&&fits[T]?'fit':state.view==='tauc'&&T==='UV'?'tauc':'data';
  $('#vData').setAttribute('aria-pressed',vw==='data');$('#vFit').setAttribute('aria-pressed',vw==='fit');$('#vTauc').setAttribute('aria-pressed',vw==='tauc')}
 $('#xt').addEventListener('input',e=>{state.plot.xt[xKey()]=e.target.value.trim();schedule()});
+$('#tcols').addEventListener('input',e=>{const k=e.target.dataset.tc;if(!k)return;state.plot[k]=e.target.value;figUI();schedule()});
+$('#tcols').addEventListener('click',e=>{const k=e.target.dataset.tca;if(!k)return;state.plot[k]='';figUI();schedule()});
+$('#bTcReset').addEventListener('click',()=>{for(const[k]of TCOL)state.plot[k]='';figUI();schedule()});
+{let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(draw,150)})}  // keep the on-screen preview in proportion
 $('#yt').addEventListener('input',e=>{state.plot.yt[state.type]=e.target.value.trim();schedule()});
 $$('.types button').forEach(b=>b.addEventListener('click',()=>{state.type=b.dataset.type;state.view='data';refreshAll()}));
 $('#vData').addEventListener('click',()=>{state.view='data';condUI();draw()});
@@ -996,10 +1058,23 @@ async function saveFile(name,data,fallbackHtml){if(!window.claude){try{const b=d
  const txt=typeof data==='string'?data:null;showSheet(`<h2>${esc(name)}</h2><p class="note">Direct download isn’t available in this view. ${txt?'Copy the text below and paste it into a file or spreadsheet.':'Long-press or right-click the image to save it.'}</p>${fallbackHtml||`<textarea id="fbT" style="min-height:220px">${esc(txt)}</textarea><div class="btns"><button class="btn pri" id="fbC">Copy</button><button class="btn" data-close>Close</button></div>`}${fallbackHtml?'<div class="btns"><button class="btn" data-close>Close</button></div>':''}`);
  if($('#fbC'))$('#fbC').onclick=()=>copy(txt)}
 function copy(t){navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>toast('Copy was blocked — select the text and copy manually'))}
-async function exportImg(fmtx){if(!lastFig)return toast('Nothing plotted yet');const P=state.plot,el=$('#plot');
- try{const url=await Plotly.toImage(el,{format:fmtx,width:+P.w||1000,height:+P.h||750,scale:fmtx==='svg'?1:+P.scale||3});
-  const name=`${state.type}_${(curPhase()?.n||'plot').replace(/[^A-Za-z0-9]+/g,'_')}_${state.view}.${fmtx}`;
-  let blob;if(fmtx==='svg'){const s=url.startsWith('data:image/svg+xml;base64,')?atob(url.split(',')[1]):decodeURIComponent(url.split(',').slice(1).join(','));blob=new Blob([s],{type:'image/svg+xml'})}else{const b=atob(url.split(',')[1]);const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);blob=new Blob([a],{type:'image/png'})}
+// Builds the figure again at export size (so text keeps its printed size), keeping any zoom and dragged labels from the screen.
+function exportFig(){const E=expSize(),keep=lastFig,gd=$('#plot');let fig=null;EXP=E;try{draw();fig=lastFig}finally{EXP=null;lastFig=keep;Zc=null}
+ if(!fig)return null;const on=gd.layout||{},L=fig.layout;
+ for(const k in L)if(/^[xy]axis\d*$/.test(k)&&on[k]&&on[k].autorange===false&&Array.isArray(on[k].range))L[k]={...L[k],range:on[k].range.slice(),autorange:false};
+ if(Array.isArray(on.annotations)&&Array.isArray(L.annotations)&&on.annotations.length===L.annotations.length)L.annotations=L.annotations.map((a,i)=>on.annotations[i].text===a.text?{...a,x:on.annotations[i].x,y:on.annotations[i].y}:a);
+ return{fig,E}}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=~0;for(const x of b)c=t[(c^x)&255]^(c>>>8);return~c>>>0}})();
+// Writes the resolution into the PNG (pHYs chunk), so Word and layout programs place it at the right size.
+function pngDpi(a,dpi){const ppm=Math.round(dpi/0.0254),c=new Uint8Array(21),dv=new DataView(c.buffer);dv.setUint32(0,9);c.set([112,72,89,115],4);dv.setUint32(8,ppm);dv.setUint32(12,ppm);c[16]=1;dv.setUint32(17,CRC(c.subarray(4,17)));
+ const o=new Uint8Array(a.length+21);o.set(a.subarray(0,33));o.set(c,33);o.set(a.subarray(33),54);return o}
+// Gives the SVG its printed size in mm, so Illustrator and Inkscape both open it at the journal width.
+function svgMM(t,E){return t.replace(/<svg\b[^>]*>/,tag=>{let g=tag.replace(/\swidth="[^"]*"/,` width="${E.wm}mm"`).replace(/\sheight="[^"]*"/,` height="${E.hm}mm"`);if(!/viewBox=/.test(g))g=g.replace(/^<svg/,`<svg viewBox="0 0 ${E.w} ${E.h}"`);return g})}
+async function exportImg(fmtx){if(!lastFig)return toast('Nothing plotted yet');const X=exportFig();if(!X)return toast('Nothing plotted yet');const {fig,E}=X;
+ try{const url=await Plotly.toImage(fig,{format:fmtx,width:E.w,height:E.h,scale:fmtx==='svg'?1:E.scale});
+  const name=`${state.type}_${(curPhase()?.n||'plot').replace(/[^A-Za-z0-9]+/g,'_')}_${state.view}${E.j?'_'+state.plot.jour:''}.${fmtx}`;
+  let blob;if(fmtx==='svg'){let s=url.startsWith('data:image/svg+xml;base64,')?atob(url.split(',')[1]):decodeURIComponent(url.split(',').slice(1).join(','));if(E.j)s=svgMM(s,E);blob=new Blob([s],{type:'image/svg+xml'})}
+  else{const b=atob(url.split(',')[1]);let a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);if(E.j)a=pngDpi(a,E.dpi);blob=new Blob([a],{type:'image/png'})}
   await saveFile(name,blob,`<div class="prev"><img alt="Exported figure" src="${url}"></div>`)}catch(e){toast('Export failed: '+e.message)}}
 $('#bPng').addEventListener('click',()=>exportImg('png'));$('#bSvg').addEventListener('click',()=>exportImg('svg'));
 $('#bCsv').addEventListener('click',()=>{const L=shown();if(!L.length)return toast('Nothing shown');const pr=L.map(d=>proc(d,{fit:true}));const n=Math.max(...pr.map(p=>p.x.length));

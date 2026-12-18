@@ -60,9 +60,16 @@ The band gap E_g is where the straight-line fit to the absorption edge meets the
 - **In the browser:** your files and settings are remembered when there is room. If there isn't, the app tells you.
 - **As a file:** *Project › Save project* writes a `.json` file holding your spectra, settings and custom phases. You can open it on another computer.
 
-## Export
+## Figures and export
 
-Figures export as PNG (up to 4×, about 300 dpi at journal width) or SVG for editing in Inkscape or Illustrator. The processed data export as CSV.
+- **Journal styles:** ACS, Elsevier, RSC and Nature column widths (single and double column) and a slide size. With a journal style, sizes are in points at the printed size, and the plot on screen previews the exported figure. Check your journal's current author guidelines before you submit.
+- **Text:** the font, plus separate sizes for the axis titles, tick labels, legend and annotations (peak labels and reference names).
+- **Colours:** separate colours for all text, axis titles, tick labels, legend, annotations, and axis lines and ticks. Each one can be left on *auto*, which follows the text colour.
+- **Images:**
+  - PNG at 300, 600 or 1200 dpi. The resolution is stored in the file, so Word and layout programs place it at the right size.
+  - SVG at the printed size in mm, which opens at the column width in Inkscape and Illustrator.
+  - With *Custom size*, PNG and SVG export at the width and height you set in pixels.
+- **Data:** the processed data export as CSV.
 
 ## Reference library
 
