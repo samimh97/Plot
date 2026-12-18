@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spectra Lab — XRD, Raman, PL</title>
-<meta name="claude:search" content="A browser workbench for materials-science spectra: upload XRD (xy, csv, xrdml, ras), Raman or photoluminescence data, pick a material and phase from a built-in oxide reference database, then correct baselines, smooth, normalise and plot stacked, overlaid or panelled figures. Includes peak finding, phase matching, peak deconvolution with fixed or constrained centres, Scherrer and Williamson–Hall size, lattice parameters, and PNG/SVG/CSV export. Like a small Origin or Fityk in a web page.">
+<title>Spectra Lab — XRD, Raman, PL, UV-Vis</title>
+<meta name="claude:search" content="A browser workbench for materials-science spectra: upload XRD (xy, csv, xrdml, ras), Raman, photoluminescence or UV-Vis data, pick a material and phase from a built-in oxide reference database, then correct baselines, smooth, normalise and plot stacked, overlaid or panelled figures. Includes peak finding, phase matching, peak deconvolution with fixed or constrained centres, Scherrer and Williamson–Hall size, lattice parameters, UV-Vis absorbance, transmittance and reflectance with Kubelka–Munk and Tauc band gaps, and PNG/SVG/CSV export. Like a small Origin or Fityk in a web page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- offline: system font fallback --><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -36,11 +36,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 </style>
 <header class="top">
   <h1>Spectra Lab</h1>
-  <p>Plot, correct and fit XRD, Raman and PL data against an oxide reference library.</p>
+  <p>Plot, correct and fit XRD, Raman, PL and UV-Vis data against an oxide reference library.</p>
   <div class="types" role="group" aria-label="Measurement type">
     <button data-type="XRD" aria-pressed="true">XRD</button>
     <button data-type="Raman" aria-pressed="false">Raman</button>
     <button data-type="PL" aria-pressed="false">PL</button>
+    <button data-type="UV" aria-pressed="false">UV-Vis</button>
   </div>
 </header>
 
@@ -70,7 +71,8 @@ button,input,select,textarea{font:inherit;color:inherit}
   <div class="bar">
     <div class="seg" role="group" aria-label="View">
       <button id="vData" aria-pressed="true">Data</button>
-      <button id="vFit" aria-pressed="false" disabled>Fit</button>
+      <button id="vFit" aria-pressed="false" disabled data-only="XRD,Raman,PL">Fit</button>
+      <button id="vTauc" aria-pressed="false" data-only="UV">Tauc plot</button>
     </div>
     <span class="grow"></span>
     <button class="btn sm" id="bPng">PNG</button>
@@ -127,7 +129,7 @@ h3{margin:6px 0 0;font-size:15px;font-weight:700}
   </div>
   <label class="ck" data-only="PL"><input type="checkbox" data-s="jac"> Jacobian intensity correction on nm ↔ eV</label>
   <div id="refTable"></div>
-  <details>
+  <details data-only="XRD,Raman,PL">
     <summary class="note" style="cursor:pointer;min-height:36px">Add or edit a custom phase</summary>
     <div class="body" style="padding:10px 0 0">
       <div class="row"><label class="f"><span>Name</span><input type="text" id="cName" placeholder="e.g. Ti₂O₃ (corundum)"></label>
@@ -153,6 +155,7 @@ h3{margin:6px 0 0;font-size:15px;font-weight:700}
 .ds .mv{display:flex;gap:2px}
 .ds .mv button{width:34px;height:34px;border:1px solid var(--ln);background:var(--pl);border-radius:6px;cursor:pointer;padding:0}
 .ds small{grid-column:3/5;color:var(--mut);font-size:13px;margin-top:-4px;overflow-wrap:anywhere}
+.ds select.qs,select.qs{width:auto;min-height:30px;padding:2px 6px;font-size:13px;margin-left:6px}
 </style>
   <label class="drop" id="drop">
     <b>Choose or drop files</b>
@@ -162,6 +165,39 @@ h3{margin:6px 0 0;font-size:15px;font-weight:700}
   <div id="dsList"></div>
   <div class="btns"><button class="btn sm" id="bAll">Show all</button><button class="btn sm" id="bNone">Hide all</button><button class="btn sm" id="bDemo">Load demo spectra</button><button class="btn sm" id="bClear">Remove all of this type</button></div>
   <p class="note">Binary formats (Bruker .raw/.brml, Renishaw .wdf, .spc) can’t be read here — export them as .xy / .txt / .csv from the instrument software.</p>
+</div>
+</details>
+
+<details class="step" open data-only="UV">
+<summary>UV-Vis data <small id="uvSum"></small></summary>
+<div class="body">
+  <div class="row">
+    <label class="f"><span>Plot as</span><select data-s="yshow"><option value="raw">as measured</option><option value="abs">absorbance</option><option value="km">Kubelka–Munk F(R) (reflectance data)</option><option value="alpha">absorption coefficient α</option></select></label>
+    <label class="f"><span>X axis</span><select data-s="xu"><option value="nm">Wavelength (nm)</option><option value="eV">Photon energy (eV)</option></select></label>
+  </div>
+  <div class="row">
+    <label class="f"><span>Film thickness (nm), for α</span><input type="number" step="any" min="0" data-s="thick" placeholder="not set"></label>
+    <div></div>
+  </div>
+  <p class="note">Each file’s data type (absorbance, transmittance or reflectance) is set when you add it and can be changed in Data files. Absorbance from transmittance is −log₁₀T; reflectance is converted with Kubelka–Munk, F(R) = (1−R)²/2R. α = 2.303·A/d ignores reflection losses at the film surfaces.</p>
+</div>
+</details>
+
+<details class="step" open data-only="UV">
+<summary>Band gap (Tauc) <small id="tcSum"></small></summary>
+<div class="body">
+  <label class="f"><span>Transition (default for every spectrum; change one in the results table)</span><select data-s="tauc"><option value="d">direct allowed: (αhν)²</option><option value="i">indirect allowed: (αhν)^½</option><option value="df">direct forbidden: (αhν)^⅔</option><option value="if">indirect forbidden: (αhν)^⅓</option></select></label>
+  <div class="row">
+    <label class="f"><span>Linear fit from (eV)</span><input type="number" step="any" data-s="tlo" placeholder="auto"></label>
+    <label class="f"><span>to (eV)</span><input type="number" step="any" data-s="thi" placeholder="auto"></label>
+  </div>
+  <label class="ck"><input type="checkbox" data-s="tbase"> Baseline correction: E<sub>g</sub> where the fit meets a line through the sub-gap region</label>
+  <div class="row" data-show="tbase:true">
+    <label class="f"><span>Baseline from (eV)</span><input type="number" step="any" data-s="blo" placeholder="auto"></label>
+    <label class="f"><span>to (eV)</span><input type="number" step="any" data-s="bhi" placeholder="auto"></label>
+  </div>
+  <div class="btns"><button class="btn sm pri" id="bTauc">Show Tauc plot</button><button class="btn sm" id="bTAuto">Find the linear region automatically</button></div>
+  <div id="tcOut"></div>
 </div>
 </details>
 
@@ -231,7 +267,7 @@ h3{margin:6px 0 0;font-size:15px;font-weight:700}
 </div>
 </details>
 
-<details class="step">
+<details class="step" data-only="XRD,Raman,PL">
 <summary>Peaks &amp; phase ID</summary>
 <div class="body">
 <style>
@@ -253,7 +289,7 @@ td.l{text-align:left}
 </div>
 </details>
 
-<details class="step" id="fitStep">
+<details class="step" id="fitStep" data-only="XRD,Raman,PL">
 <summary>Peak fitting</summary>
 <div class="body">
   <label class="f"><span>Spectrum</span><select id="fitDs"></select></label>
@@ -418,19 +454,29 @@ const DB=[
   xrd:[[26.5,100,'002']],raman:[[1350,'D'],[1580,'G'],[2700,'2D']],pl:[]}]}
 ];
 
+// Typical optical band gaps [eV, transition] (room temperature, literature values; measured gaps shift with size, defects and method)
+const EG={'TiO₂|anatase':[3.2,'indirect'],'TiO₂|rutile':[3.0,'direct (forbidden)'],'TiO₂|brookite':[3.3,'indirect'],'ZnO|wurtzite':[3.37,'direct'],'CeO₂|fluorite':[3.2,'direct'],
+ 'SnO₂|cassiterite':[3.6,'direct (forbidden)'],'Fe₂O₃|hematite':[2.1,'indirect'],'ZrO₂|mono':[5.0,'direct'],'Al₂O₃|corundum':[8.8,'direct'],'SiO₂|quartz':[8.9,'indirect'],'NiO|rocksalt':[3.7,'direct'],
+ 'CuO|tenorite':[1.4,'indirect'],'Cu₂O|cuprite':[2.1,'direct (forbidden)'],'Co₃O₄|spinel':[1.5,'direct (second edge near 2.1 eV)'],'MgO|periclase':[7.8,'direct'],'WO₃|mono':[2.7,'indirect'],
+ 'MoO₃|alpha':[3.0,'indirect'],'In₂O₃|bixbyite':[3.6,'direct (optical)'],'SrTiO₃|cubic':[3.25,'indirect'],'BaTiO₃|tetra':[3.2,'indirect'],'Si (substrate)|si':[1.12,'indirect']};
+DB.forEach(M=>M.ph.forEach(p=>{const e=EG[M.m+'|'+p.id];if(e)p.eg=e}));
+
 /* ---------- state ---------- */
 const DEF={
  XRD:{lambda:1.5406,tol:0.3,xmin:'',xmax:'',smooth:1,sgOrd:2,ka2:false,base:'none',alsL:6,alsP:0.01,poly:3,snipW:3,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'pv',cmode:'tol',ctol:0.2,w0:0.3,bg:'lin',K:0.9,inst:0}},
  Raman:{tol:8,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:5,alsP:0.01,poly:3,snipW:80,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'l',cmode:'tol',ctol:5,w0:10,bg:'lin',K:0.9,inst:0}},
+ UV:{xu:'nm',yshow:'raw',thick:'',tauc:'d',tlo:'',thi:'',tbase:false,blo:'',bhi:'',tol:10,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:6,alsP:0.01,poly:2,snipW:100,showBase:false,norm:'none',normAt:'',prom:4,
+  fit:{from:'',to:'',centers:'',prof:'g',cmode:'tol',ctol:10,w0:40,bg:'const',K:0.9,inst:0}},
  PL:{unit:'nm',jac:true,tol:12,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:6,alsP:0.01,poly:2,snipW:150,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'g',cmode:'tol',ctol:10,w0:40,bg:'const',K:0.9,inst:0}}};
 const PDEF={mode:'stack',offset:90,rev:false,legend:'tr',legXY:null,ref:'sticks',labels:true,xt:{},yt:{},yticks:false,font:'Arial',fs:16,lw:1.6,pal:'vivid',box:true,grid:false,w:1000,h:750,scale:3};
 const clone=o=>JSON.parse(JSON.stringify(o));
-let state={type:'XRD',mat:{XRD:0,Raman:0,PL:0},ph:{XRD:0,Raman:0,PL:0},per:clone(DEF),plot:clone(PDEF),view:'data'};
+let state={type:'XRD',mat:{XRD:0,Raman:0,PL:0,UV:0},ph:{XRD:0,Raman:0,PL:0,UV:0},per:clone(DEF),plot:clone(PDEF),view:'data'};
 let datasets=[],custom=[],fits={},seq=1,peakCache={};
 const cur=()=>state.per[state.type];
+const tName=(T=state.type)=>T==='UV'?'UV-Vis':T;
 function allMats(){return custom.length?[...DB,{m:'Custom',custom:true,ph:custom}]:DB}
 function curPhase(){const M=allMats()[state.mat[state.type]];return M?M.ph[state.ph[state.type]]:null}
 
@@ -438,7 +484,7 @@ function curPhase(){const M=allMats()[state.mat[state.type]];return M?M.ph[state
 const LS='spectralab.v1';
 function save(){try{const body={state,custom,datasets};let s=JSON.stringify(body);if(s.length>4e6)s=JSON.stringify({state,custom,datasets:[]});localStorage.setItem(LS,s)}catch(e){}}
 function merge(dst,src){for(const k in src){if(src[k]&&typeof src[k]==='object'&&!Array.isArray(src[k])&&dst[k]&&typeof dst[k]==='object')merge(dst[k],src[k]);else dst[k]=src[k]}return dst}
-function loadObj(o){if(o.state){const s=clone({type:'XRD',mat:{XRD:0,Raman:0,PL:0},ph:{XRD:0,Raman:0,PL:0},per:clone(DEF),plot:clone(PDEF),view:'data'});state=merge(s,o.state);state.view='data'}
+function loadObj(o){if(o.state){const s=clone({type:'XRD',mat:{XRD:0,Raman:0,PL:0,UV:0},ph:{XRD:0,Raman:0,PL:0,UV:0},per:clone(DEF),plot:clone(PDEF),view:'data'});state=merge(s,o.state);state.view='data'}
  if(Array.isArray(o.custom))custom=o.custom;if(Array.isArray(o.datasets)){datasets=o.datasets;seq=1+Math.max(0,...datasets.map(d=>d.id||0))}}
 let restored=false;try{const s=localStorage.getItem(LS);if(s){loadObj(JSON.parse(s));restored=true}}catch(e){}
 
@@ -513,8 +559,20 @@ function baseline(x,y,S){const n=y.length;if(n<3)return Array(n).fill(0);
 function strip2(x,y,lam){const r=1.54443/1.54056,out=y.slice();for(let i=0;i<x.length;i++){const th=x[i]/2*D2R;const s=Math.sin(th)/r;if(s>=1)continue;const x1=2*Math.asin(s)/D2R;if(x1<x[0])continue;out[i]=y[i]-0.5*interp(x,out,x1)}return out}
 
 /* ---------- processing ---------- */
-function unitOf(ds){return ds.type==='PL'?(ds.unit||'nm'):ds.type==='XRD'?'deg':'cm-1'}
+function unitOf(ds){return ds.type==='PL'?(ds.unit||'nm'):ds.type==='UV'?'nm':ds.type==='XRD'?'deg':'cm-1'}
+/* ---------- UV-Vis ---------- */
+const UVQ={A:'Absorbance',T:'Transmittance',R:'Reflectance'};
+const amax=a=>{let m=-Infinity;for(const v of a)if(v>m)m=v;return m};
+const pct=(ds,y)=>(ds.qty||'A')!=='A'&&amax(y)>1.5;  // %T / %R rather than fractions
+// Convert one UV-Vis spectrum: mode raw | abs | km | alpha; xu nm | eV. Reflectance data give F(R) for km and alpha.
+function uvConv(ds,x,y,mode,xu){const q=ds.qty||'A',S=state.per.UV,f=q==='A'?null:(pct(ds,y)?y.map(v=>v/100):y.slice());let v;
+ if(mode==='raw')v=y.slice();
+ else if(q==='R'&&mode!=='abs')v=f.map(r=>{r=Math.min(Math.max(r,1e-4),0.9999);return(1-r)**2/(2*r)});
+ else{const A=q==='A'?y.slice():f.map(t=>-Math.log10(Math.max(t,1e-6)));const d=+S.thick;v=mode==='alpha'&&d>0?A.map(a=>2.303*a/(d*1e-7)):A}
+ if(xu==='eV'){const nx=[],ny=[];for(let i=0;i<x.length;i++)if(x[i]>0){nx.push(HC/x[i]);ny.push(v[i])}return clean(nx,ny)}
+ return{x:x.slice(),y:v}}
 function proc(ds,opt={}){const S=state.per[ds.type];let x=ds.x.slice(),y=ds.y.slice();
+ if(ds.type==='UV'){const c=uvConv(ds,x,y,S.yshow,S.xu);x=c.x;y=c.y}
  if(ds.type==='PL'&&unitOf(ds)!==S.unit){const nx=[],ny=[];for(let i=0;i<x.length;i++){const v=x[i];if(v<=0)continue;nx.push(HC/v);ny.push(S.jac?y[i]*v*v/HC:y[i])}const c=clean(nx,ny);x=c.x;y=c.y}
  const a=S.xmin===''?-Infinity:+S.xmin,b=S.xmax===''?Infinity:+S.xmax;
  if(isFinite(a)||isFinite(b)){const k=x.map((v,i)=>v>=a&&v<=b?i:-1).filter(i=>i>=0);x=k.map(i=>x[i]);y=k.map(i=>y[i])}
@@ -531,7 +589,7 @@ function proc(ds,opt={}){const S=state.per[ds.type];let x=ds.x.slice(),y=ds.y.sl
 
 /* ---------- references ---------- */
 function convTT(t,lam){if(Math.abs(lam-1.5406)<1e-4)return t;const d=1.5406/(2*Math.sin(t*D2R/2)),s=lam/(2*d);return s<1?2*Math.asin(s)/D2R:null}
-function refs(ph=curPhase(),T=state.type){if(!ph)return[];const S=state.per[T];
+function refs(ph=curPhase(),T=state.type){if(!ph||T==='UV')return[];const S=state.per[T];
  if(T==='XRD')return(ph.xrd||[]).map(([t,I,l])=>{const x=convTT(t,+S.lambda);return x?{x,I,l,tt:t}:null}).filter(Boolean);
  if(T==='Raman')return(ph.raman||[]).map(([x,l])=>({x,I:100,l}));
  return(ph.pl||[]).map(([e,l])=>({x:S.unit==='eV'?e:HC/e,I:100,l}))}
@@ -596,16 +654,20 @@ function colorOf(ds,i,n){if(ds.color)return ds.color;const P=state.plot.pal;if(P
 /* ---------- plotting ---------- */
 const shown=()=>datasets.filter(d=>d.type===state.type&&d.vis);
 const ofType=()=>datasets.filter(d=>d.type===state.type);
-function defX(){const T=state.type;return T==='XRD'?'2θ (°)':T==='Raman'?'Raman shift (cm<sup>−1</sup>)':cur().unit==='eV'?'Energy (eV)':'Wavelength (nm)'}
-function defY(){return cur().norm!=='none'?'Normalized intensity (a.u.)':state.type==='PL'?'PL intensity (a.u.)':'Intensity (a.u.)'}
-const xTitle=()=>state.plot.xt[state.type+(state.type==='PL'?cur().unit:'')]||defX();
+function defX(){const T=state.type;if(T==='UV')return cur().xu==='eV'?'Photon energy (eV)':'Wavelength (nm)';return T==='XRD'?'2θ (°)':T==='Raman'?'Raman shift (cm<sup>−1</sup>)':cur().unit==='eV'?'Energy (eV)':'Wavelength (nm)'}
+function uvY(){const S=cur(),L=shown(),q=new Set(L.map(d=>d.qty||'A')),one=q.size===1?[...q][0]:null,P=one&&one!=='A'&&L.every(d=>pct(d,d.y));
+ const t=S.yshow==='raw'?(one?UVQ[one]+(one!=='A'&&P?' (%)':''):'Signal'):!one&&q.has('R')&&S.yshow!=='abs'?'Absorbance or F(R) (a.u.)':one==='R'&&S.yshow!=='abs'?'F(R) (a.u.)':one==='R'?'Absorbance, log(1/R)':S.yshow==='alpha'&&+S.thick>0?'α (cm<sup>−1</sup>)':'Absorbance';
+ return S.norm!=='none'?'Normalized '+t.replace(/^[A-Z]/,c=>c.toLowerCase())+(/a\.u\./.test(t)?'':' (a.u.)'):t}
+function defY(){if(state.type==='UV')return uvY();return cur().norm!=='none'?'Normalized intensity (a.u.)':state.type==='PL'?'PL intensity (a.u.)':'Intensity (a.u.)'}
+const xKey=()=>state.type+(state.type==='PL'?cur().unit:state.type==='UV'?cur().xu:'');
+const xTitle=()=>state.plot.xt[xKey()]||defX();
 const yTitle=()=>state.plot.yt[state.type]||defY();
 function axisStyle(){const P=state.plot;return{showline:true,linecolor:'#000',linewidth:1.3,mirror:P.box?'ticks':false,ticks:P.box?'inside':'outside',ticklen:6,tickwidth:1.2,tickcolor:'#000',showgrid:P.grid,gridcolor:'#e5e5e5',zeroline:false,automargin:true}}
-function buildLayout(rows,xr){const P=state.plot,ax=axisStyle(),L={font:{family:P.font+', Arial, sans-serif',size:+P.fs||16,color:'#000'},paper_bgcolor:'#fff',plot_bgcolor:'#fff',
+function buildLayout(rows,xr,xt){const P=state.plot,ax=axisStyle(),L={font:{family:P.font+', Arial, sans-serif',size:+P.fs||16,color:'#000'},paper_bgcolor:'#fff',plot_bgcolor:'#fff',
  margin:{l:P.yticks?70:45,r:20,t:24,b:60},showlegend:false,annotations:[],shapes:[],hovermode:'closest'};
  const wts=rows.map(r=>r.w),gap=0.025,tot=sum(wts);let top=1;const avail=1-gap*(rows.length-1);
  rows.forEach((r,i)=>{const h=avail*r.w/tot,k=i===0?'':String(i+1);const dom=[Math.max(0,top-h),top];top=top-h-gap;
-  L['xaxis'+k]={...ax,range:xr,anchor:'y'+k,showticklabels:i===rows.length-1,title:i===rows.length-1?{text:xTitle(),standoff:8}:undefined};if(i>0)L['xaxis'+k].matches='x';
+  L['xaxis'+k]={...ax,range:xr,anchor:'y'+k,showticklabels:i===rows.length-1,title:i===rows.length-1?{text:xt||xTitle(),standoff:8}:undefined};if(i>0)L['xaxis'+k].matches='x';
   L['yaxis'+k]={...ax,domain:dom,anchor:'x'+k,showticklabels:r.ref?false:!!P.yticks,ticks:r.ref?'':ax.ticks,title:r.yt?{text:r.yt,standoff:6}:undefined,fixedrange:false,range:r.yr};
   r.traces.forEach(t=>{t.xaxis='x'+k;t.yaxis='y'+k});r.axk=k});
  return L}
@@ -618,8 +680,10 @@ function draw(){
  const el=$('#plot');if(!window.Plotly){return}
  const list=shown();updateStatus(list);
  if(state.view==='fit'&&fits[state.type]){drawFit();return}
- if(!list.length){Plotly.purge(el);el.innerHTML='<div class="empty">'+(ofType().length?'All spectra are hidden — tick one in Data files.':'Add '+state.type+' files in <b>&nbsp;Data files&nbsp;</b> or load the demo spectra.')+'</div>';lastFig=null;return}
+ if(!list.length){Plotly.purge(el);el.innerHTML='<div class="empty">'+(ofType().length?'All spectra are hidden — tick one in Data files.':'Add '+tName()+' files in <b>&nbsp;Data files&nbsp;</b> or load the demo spectra.')+'</div>';lastFig=null;return}
  const em=el.querySelector('.empty');if(em)em.remove();
+ if(state.type==='UV')renderTauc();
+ if(state.view==='tauc'&&state.type==='UV'){drawTauc();return}
  const P=state.plot,S=cur(),n=list.length;let pr=list.map((d,i)=>({d,i,...proc(d)})).filter(o=>o.x.length);
  const order=P.rev?pr.slice().reverse():pr;
  let span=0;pr.forEach(o=>{const v=o.base?o.y:o.y;span=Math.max(span,Math.max(...v)-Math.min(...v,0))});
@@ -665,9 +729,69 @@ function drawFit(){const F=fits[state.type],R=F.res.find(r=>r.id===F.sel)||F.res
  const L=buildLayout(rows,[res.x[0],res.x[res.x.length-1]]);L.yaxis2.showticklabels=false;L.shapes.push({type:'line',xref:'x2 domain',yref:'y2',x0:0,x1:1,y0:0,y1:0,line:{color:'#bbb',width:1}});legendCfg(L);if(L.legend)L.legend.traceorder='normal';if(state.plot.legend==='curve'||state.plot.legend==='none'){L.showlegend=true;L.legend={x:.98,y:.98,xanchor:'right',yanchor:'top',bgcolor:'rgba(255,255,255,.7)'}}
  lastFig={data:rows.flatMap(r=>r.traces),layout:L};Plotly.react(el,lastFig.data,L,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage','lasso2d','select2d']})}
 function hexA(h,a){const n=parseInt(h.slice(1),16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
-function updateStatus(list){const S=cur(),bits=[];bits.push('<b>'+list.length+'</b> of '+ofType().length+' '+state.type+' spectra shown');
+function updateStatus(list){const S=cur(),bits=[];bits.push('<b>'+list.length+'</b> of '+ofType().length+' '+tName()+' spectra shown');
  if(S.base!=='none')bits.push('baseline: '+({lin:'linear',poly:'polynomial',als:'ALS',snip:'SNIP'})[S.base]+(S.showBase?' (preview)':''));if(+S.smooth>1)bits.push('SG '+S.smooth+' pt');if(S.norm!=='none')bits.push('normalised');if(S.ka2&&state.type==='XRD')bits.push('Kα₂ stripped');
  if(list.some(d=>d.demo))bits.push('demo spectra are synthetic');$('#status').innerHTML=bits.join(' · ')}
+
+/* ---------- Tauc band gap ---------- */
+// exponent 1/r on (Q·hν): r = 1/2 direct allowed, 2 indirect allowed, 3/2 direct forbidden, 3 indirect forbidden
+const TX={d:[2,'direct allowed','<sup>2</sup>'],i:[0.5,'indirect allowed','<sup>1/2</sup>'],df:[2/3,'direct forbidden','<sup>2/3</sup>'],if:[1/3,'indirect forbidden','<sup>1/3</sup>']};
+const transOf=d=>TX[d.tauc]?d.tauc:(TX[state.per.UV.tauc]?state.per.UV.tauc:'d');
+const qSym=d=>(d.qty||'A')==='R'?'F(R)':+state.per.UV.thick>0?'α':'A';
+// Tauc data on a photon-energy axis: Q is F(R) for reflectance, α if a thickness is given, else absorbance (Eg does not depend on the scale of Q)
+function taucOf(d){const S=state.per.UV;let{x,y}=uvConv(d,d.x,d.y,(d.qty||'A')==='R'?'km':'alpha','eV');
+ let a=S.xmin===''?-Infinity:+S.xmin,b=S.xmax===''?Infinity:+S.xmax;if(S.xu==='nm'){const lo=isFinite(b)&&b>0?HC/b:-Infinity,hi=isFinite(a)&&a>0?HC/a:Infinity;a=lo;b=hi}
+ const k=x.map((v,i)=>v>=a&&v<=b?i:-1).filter(i=>i>=0);x=k.map(i=>x[i]);y=k.map(i=>y[i]);
+ if(+S.smooth>1&&y.length>+S.smooth)y=sg(y,+S.smooth,+S.sgOrd||2);
+ const n=TX[transOf(d)][0];return{E:x,Q:y,T:x.map((E,i)=>Math.pow(Math.max(y[i],0)*E,n))}}
+function lr(X,Y,I){const n=I.length;if(n<2)return null;let mx=0,my=0;for(const i of I){mx+=X[i];my+=Y[i]}mx/=n;my/=n;let sxx=0,sxy=0,syy=0;
+ for(const i of I){const dx=X[i]-mx,dy=Y[i]-my;sxx+=dx*dx;sxy+=dx*dy;syy+=dy*dy}if(!sxx)return null;const m=sxy/sxx;return{m,b:my-m*mx,r2:syy?sxy*sxy/(sxx*syy):1}}
+const span=(a,b)=>Array.from({length:b-a+1},(_,k)=>a+k);
+// Automatic window. The absorption edge is taken as the rise of the (smoothed) Tauc curve from 5 % to 60 % of its maximum;
+// the window starts about 0.2 eV wide at the steepest point of that rise and grows while the points stay on a straight line (R² ≥ 0.99, at most 1 eV wide).
+function autoTauc(E,Y){const n=E.length;if(n<8)return null;let w=Math.max(5,Math.round(n/40)|1);if(w>n-2)w=(n-2)|1;if(w%2===0)w--;
+ const ys=w>=5?sg(Y,w,2):Y,mx=amax(ys);if(!(mx>0))return null;
+ let s0=-1;for(let i=0;i<n;i++)if(ys[i]>0.05*mx){s0=i;break}let s1=n-1;for(let i=Math.max(s0,0);i<n;i++)if(ys[i]>=0.6*mx){s1=i;break}
+ if(s0<0||s1-s0<4)return null;let i0=-1,best=0;
+ for(let i=Math.max(1,s0);i<=Math.min(n-2,s1);i++){const d=(ys[i+1]-ys[i-1])/(E[i+1]-E[i-1]);if(d>best){best=d;i0=i}}
+ if(i0<0)return null;let a=i0,b=i0;while(a>0&&(E[i0]-E[a]<0.1||i0-a<2))a--;while(b<n-1&&(E[b]-E[i0]<0.1||b-i0<2))b++;  // start ≈ 0.2 eV wide, so noise does not dominate
+ const ok=(a,b)=>{const r=lr(E,Y,span(a,b));return r&&r.m>0&&r.r2>=0.99&&E[b]-E[a]<=1.0?r:null};
+ for(;;){const L=a>0?ok(a-1,b):null,Rr=b<n-1?ok(a,b+1):null;if(L&&Rr){if(L.r2>=Rr.r2)a--;else b++}else if(L)a--;else if(Rr)b++;else break}
+ return span(a,b)}
+function taucFit(t){const S=state.per.UV,E=t.E,Y=t.T;if(E.length<5)return null;const lo=S.tlo===''?null:+S.tlo,hi=S.thi===''?null:+S.thi,man=lo!=null||hi!=null;
+ const I=man?E.map((v,i)=>(lo==null||v>=lo)&&(hi==null||v<=hi)?i:-1).filter(i=>i>=0):autoTauc(E,Y);if(!I||I.length<3)return{ok:false,man};
+ const r=lr(E,Y,I);if(!r||!(r.m>0))return{ok:false,man};const o={ok:true,man,I,...r,Eg:-r.b/r.m,lo:E[I[0]],hi:E[I[I.length-1]],base:null,EgB:null};
+ if(S.tbase){const bl=S.blo===''?o.Eg-0.5:+S.blo,bh=S.bhi===''?o.Eg-0.05:+S.bhi,J=E.map((v,i)=>v>=Math.min(bl,bh)&&v<=Math.max(bl,bh)?i:-1).filter(i=>i>=0);
+  const q=J.length>=3?lr(E,Y,J):null;if(q&&q.m<r.m){o.base={...q,lo:E[J[0]],hi:E[J[J.length-1]]};o.EgB=(q.b-r.b)/(r.m-q.m)}}
+ return o}
+function taucY(L){const ts=new Set(L.map(transOf)),qs=new Set(L.map(qSym));if(ts.size!==1)return'Tauc function (a.u.)';
+ const q=qs.size===1?[...qs][0]:'α',e=TX[[...ts][0]][2];return`(${q}·h<i>ν</i>)${e} `+(q==='α'?`(eV cm<sup>−1</sup>)${e}`:'(a.u.)')}
+function drawTauc(){const el=$('#plot'),P=state.plot,L=shown(),n=L.length,lw=+P.lw||1.5,tr=[];let x0=Infinity,x1=-Infinity,ytop=0,fitHi=-Infinity;
+ L.forEach((d,i)=>{const t=taucOf(d),f=taucFit(t),col=colorOf(d,i,n);if(!t.E.length)return;x0=Math.min(x0,t.E[0]);x1=Math.max(x1,t.E[t.E.length-1]);
+  const Eg=f&&f.ok?(f.EgB??f.Eg):null;
+  tr.push({x:t.E,y:t.T,type:'scatter',mode:'lines',name:d.name+(Eg!=null?` (E<sub>g</sub> = ${fmt(Eg,2)} eV)`:''),line:{color:col,width:lw},hovertemplate:'%{x:.3f} eV, %{y:.4g}<extra>'+esc(d.name)+'</extra>'});
+  if(Eg!=null){const xe=f.hi+(f.hi-f.lo)*0.15;tr.push({x:[f.Eg,xe],y:[0,f.m*xe+f.b],type:'scatter',mode:'lines',line:{color:col,width:lw,dash:'dash'},showlegend:false,hoverinfo:'skip'});
+   fitHi=Math.max(fitHi,f.hi);ytop=Math.max(ytop,f.m*xe+f.b);
+   if(f.base){const bx=[f.base.lo,f.EgB];tr.push({x:bx,y:bx.map(v=>f.base.m*v+f.base.b),type:'scatter',mode:'lines',line:{color:col,width:lw*0.8,dash:'dot'},showlegend:false,hoverinfo:'skip'})}
+   tr.push({x:[Eg],y:[f.base?f.base.m*Eg+f.base.b:0],type:'scatter',mode:'markers',marker:{color:col,size:9,symbol:'diamond'},showlegend:false,hovertemplate:`E<sub>g</sub> = ${fmt(Eg,3)} eV<extra>${esc(d.name)}</extra>`})}
+  else ytop=Math.max(ytop,amax(t.T))});
+ if(!tr.length){Plotly.purge(el);el.innerHTML='<div class="empty">No UV-Vis data in range for a Tauc plot.</div>';lastFig=null;return}
+ const xr=[x0,isFinite(fitHi)?Math.min(x1,fitHi+1.0):x1],rows=[{w:1,traces:tr,yt:taucY(L),yr:[0,(ytop||1)*1.15]}],Lay=buildLayout(rows,xr,'Photon energy h<i>ν</i> (eV)');
+ const ph=curPhase();if(ph&&ph.eg&&P.ref!=='none'&&ph.eg[0]>=xr[0]&&ph.eg[0]<=xr[1]){Lay.margin.t=44;
+  Lay.shapes.push({type:'line',xref:'x',yref:'paper',x0:ph.eg[0],x1:ph.eg[0],y0:0,y1:1,line:{color:'#888',width:1,dash:'dot'},layer:'below'});
+  Lay.annotations.push({x:ph.eg[0],y:1,xref:'x',yref:'paper',yanchor:'bottom',showarrow:false,text:esc(ph.n)+', '+ph.eg[0]+' eV (ref.)',font:{size:(+P.fs||16)-4,color:'#666'}})}
+ legendCfg(Lay);if(Lay.legend)Lay.legend.traceorder='normal';if(P.legend==='curve'){Lay.showlegend=true;Lay.legend={x:.02,y:.98,xanchor:'left',yanchor:'top',bgcolor:'rgba(255,255,255,.7)'}}
+ lastFig={data:tr,layout:Lay};Plotly.react(el,tr,Lay,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage','lasso2d','select2d']})}
+function renderTauc(){const out=$('#tcOut'),S=state.per.UV,L=state.type==='UV'?shown():[];if(!L.length){out.innerHTML='';$('#tcSum').textContent='';return}
+ const R=L.map(d=>({d,f:taucFit(taucOf(d))})),ok=R.filter(r=>r.f&&r.f.ok),Eg=f=>f.EgB??f.Eg,auto=S.tlo===''&&S.thi==='';
+ $('#tcSum').textContent=ok.length===1?'Eg '+fmt(Eg(ok[0].f),2)+' eV':ok.length?ok.length+' band gaps':'';
+ const warn=R.filter(r=>r.f&&r.f.ok&&r.f.r2<0.98).map(r=>`<p class="note warn">${esc(r.d.name)}: R² ${fmt(r.f.r2,3)}, the fit window includes a curved part — set the range by hand.</p>`).join('')+(S.tbase?R.filter(r=>r.f&&r.f.ok&&r.f.EgB==null).map(r=>`<p class="note warn">${esc(r.d.name)}: no usable sub-gap baseline in that range; E<sub>g</sub> shown without baseline correction.</p>`).join(''):'');
+ out.innerHTML=`<div class="scroll"><table><thead><tr><th>Spectrum</th><th>Transition</th><th>E<sub>g</sub> (eV)</th>${S.tbase?'<th>with baseline</th>':''}<th>Edge (nm)</th><th>Fit (eV)</th><th>R²</th></tr></thead><tbody>${R.map(({d,f})=>`<tr><td class="l">${esc(d.name)}</td><td><select class="qs" data-tt="${d.id}" aria-label="Transition for ${esc(d.name)}">${['','d','i','df','if'].map(k=>`<option value="${k}"${(d.tauc||'')===k?' selected':''}>${k?TX[k][1]:'default: '+TX[transOf({})][1]}</option>`).join('')}</select></td>${f&&f.ok?`<td><b>${fmt(f.Eg,3)}</b></td>${S.tbase?`<td>${f.EgB!=null?'<b>'+fmt(f.EgB,3)+'</b>':'–'}</td>`:''}<td>${fmt(HC/Eg(f),0)}</td><td>${fmt(f.lo,2)}–${fmt(f.hi,2)}</td><td>${fmt(f.r2,4)}</td>`:`<td colspan="${S.tbase?5:4}" class="l">no straight absorption edge found${f&&f.man?' in your range':''}</td>`}</tr>`).join('')}</tbody></table></div>${warn}
+ <p class="note">E<sub>g</sub> is where the straight part of the Tauc plot reaches zero${S.tbase?', or meets the line through the sub-gap region':''}. ${auto?'The straight part was found for each spectrum: the steepest part of the edge, extended while R² ≥ 0.99.':'The fit uses the range you set for every spectrum.'} Reflectance spectra use F(R) in place of α. The result depends on the transition and the window chosen, so report both.</p>
+ <div class="btns"><button class="btn sm" id="tcCopy">Copy results</button><button class="btn sm" id="tcCsv">Download Tauc data (CSV)</button></div>`}
+function tcCSV(sep){const q=v=>{const s=String(v??'');return sep===','&&/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s},rows=[['spectrum','transition','E_eV','wavelength_nm','Q','tauc_y','in_fit','Eg_eV','Eg_baseline_eV'].join(sep)];
+ shown().forEach(d=>{const t=taucOf(d),f=taucFit(t),inI=new Set(f&&f.ok?f.I:[]);t.E.forEach((E,i)=>rows.push([q(d.name),TX[transOf(d)][1],E.toPrecision(6),(HC/E).toPrecision(6),t.Q[i].toPrecision(6),t.T[i].toPrecision(6),inI.has(i)?1:0,f&&f.ok?f.Eg.toPrecision(5):'',f&&f.ok&&f.EgB!=null?f.EgB.toPrecision(5):''].join(sep)))});return rows.join('\n')}
+function tcSummary(){const S=state.per.UV;return[['spectrum','transition','Eg_eV','Eg_baseline_eV','edge_nm','fit_from_eV','fit_to_eV','R2'].join('\t'),...shown().map(d=>{const f=taucFit(taucOf(d));return f&&f.ok?[d.name,TX[transOf(d)][1],f.Eg.toFixed(4),f.EgB!=null?f.EgB.toFixed(4):'',(HC/(f.EgB??f.Eg)).toFixed(1),f.lo.toFixed(3),f.hi.toFixed(3),f.r2.toFixed(5)].join('\t'):d.name+'\tno fit'})].join('\n')}
 
 /* ---------- UI: binding ---------- */
 function target(el){if(el.dataset.s)return[cur(),el.dataset.s];if(el.dataset.f)return[cur().fit,el.dataset.f];if(el.dataset.p)return[state.plot,el.dataset.p];return null}
@@ -676,9 +800,10 @@ let rT;function schedule(){clearTimeout(rT);rT=setTimeout(()=>{draw();save()},70
 document.addEventListener('input',e=>{const el=e.target,t=target(el);if(!t)return;t[0][t[1]]=readVal(el);
  if(el.dataset.s==='unit'){const S=cur();S.tol=S.unit==='eV'?0.06:12;S.fit.ctol=S.unit==='eV'?0.05:10;S.fit.w0=S.unit==='eV'?0.2:40;S.xmin='';S.xmax='';S.fit.from='';S.fit.to='';S.fit.centers='';delete fits.PL;refreshAll();return}
  if(el.dataset.s==='lambda'){renderRef()}
+ if(el.dataset.s==='xu'&&state.type==='UV'){const S=cur();S.xmin='';S.xmax='';syncUI()}
  condUI();if(el.dataset.f)return save();schedule()});
 function syncUI(){$$('[data-s],[data-f],[data-p]').forEach(el=>{const t=target(el);const v=t[0][t[1]];if(el.type==='checkbox')el.checked=!!v;else el.value=v??''});
- $('#xt').value=state.plot.xt[state.type+(state.type==='PL'?cur().unit:'')]||'';$('#xt').placeholder=defX().replace(/<\/?su[bp]>/g,'');$('#yt').value=state.plot.yt[state.type]||'';$('#yt').placeholder=defY();condUI()}
+ $('#xt').value=state.plot.xt[xKey()]||'';$('#xt').placeholder=defX().replace(/<\/?su[bp]>/g,'');$('#yt').value=state.plot.yt[state.type]||'';$('#yt').placeholder=defY();condUI()}
 function condUI(){const T=state.type,S=cur();
  $$('[data-only]').forEach(el=>el.classList.toggle('hide',!el.dataset.only.split(',').includes(T)));
  $$('[data-show]').forEach(el=>{const [k,v]=el.dataset.show.split(':');el.classList.toggle('hide',String(S[k])!==v)});
@@ -687,20 +812,28 @@ function condUI(){const T=state.type,S=cur();
  $$('[data-fshow]').forEach(el=>{const [k,v]=el.dataset.fshow.split(':');el.classList.toggle('hide',String(S.fit[k])!==v)});
  $$('.types button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.type===T));
  const pr=[];if(S.base!=='none')pr.push('baseline');if(+S.smooth>1)pr.push('smoothed');if(S.norm!=='none')pr.push('normalised');$('#prSum').textContent=pr.join(', ');
- $('#vFit').disabled=!fits[T];$('#vData').setAttribute('aria-pressed',state.view!=='fit'||!fits[T]);$('#vFit').setAttribute('aria-pressed',state.view==='fit'&&!!fits[T])}
-$('#xt').addEventListener('input',e=>{state.plot.xt[state.type+(state.type==='PL'?cur().unit:'')]=e.target.value.trim();schedule()});
+ $('#vFit').disabled=!fits[T];const vw=state.view==='fit'&&fits[T]?'fit':state.view==='tauc'&&T==='UV'?'tauc':'data';
+ $('#vData').setAttribute('aria-pressed',vw==='data');$('#vFit').setAttribute('aria-pressed',vw==='fit');$('#vTauc').setAttribute('aria-pressed',vw==='tauc')}
+$('#xt').addEventListener('input',e=>{state.plot.xt[xKey()]=e.target.value.trim();schedule()});
 $('#yt').addEventListener('input',e=>{state.plot.yt[state.type]=e.target.value.trim();schedule()});
 $$('.types button').forEach(b=>b.addEventListener('click',()=>{state.type=b.dataset.type;state.view='data';refreshAll()}));
 $('#vData').addEventListener('click',()=>{state.view='data';condUI();draw()});
 $('#vFit').addEventListener('click',()=>{if(fits[state.type]){state.view='fit';condUI();draw()}});
+$('#vTauc').addEventListener('click',()=>{state.view='tauc';condUI();draw()});
+$('#bTauc').addEventListener('click',()=>{state.view='tauc';condUI();draw()});
+$('#tcOut').addEventListener('change',e=>{const id=e.target.dataset.tt;if(id==null)return;const d=datasets.find(x=>String(x.id)===id);if(!d)return;if(e.target.value)d.tauc=e.target.value;else delete d.tauc;schedule()});
+$('#tcOut').addEventListener('click',e=>{if(e.target.id==='tcCopy')copy(tcSummary());if(e.target.id==='tcCsv')saveFile('UV-Vis_tauc.csv',tcCSV(','))});
+$('#bTAuto').addEventListener('click',()=>{const S=state.per.UV;S.tlo='';S.thi='';state.view='tauc';syncUI();draw();save()});
 
 /* ---------- material / phase ---------- */
-function hasData(ph,T){return(T==='XRD'?ph.xrd:T==='Raman'?ph.raman:ph.pl)?.length>0}
+function hasData(ph,T){if(T==='UV')return!!ph.eg;return(T==='XRD'?ph.xrd:T==='Raman'?ph.raman:ph.pl)?.length>0}
 function renderMat(){const T=state.type,M=allMats();if(state.mat[T]>=M.length)state.mat[T]=0;
- $('#selMat').innerHTML=M.map((m,i)=>`<option value="${i}">${esc(m.m)}${m.ph.some(p=>hasData(p,T))?'':' (no '+T+' ref.)'}</option>`).join('');$('#selMat').value=state.mat[T];
+ $('#selMat').innerHTML=M.map((m,i)=>`<option value="${i}">${esc(m.m)}${m.ph.some(p=>hasData(p,T))?'':' (no '+tName(T)+' ref.)'}</option>`).join('');$('#selMat').value=state.mat[T];
  const ph=M[state.mat[T]].ph;if(state.ph[T]>=ph.length)state.ph[T]=0;$('#selPh').innerHTML=ph.map((p,i)=>`<option value="${i}">${esc(p.n)}</option>`).join('');$('#selPh').value=state.ph[T];renderRef()}
 function renderRef(){const ph=curPhase(),T=state.type,M=allMats()[state.mat[T]];$('#phSum').textContent=ph?M.m+' · '+ph.n:'';
- if(!ph){$('#refTable').innerHTML='';return}const r=refs(ph);
+ if(!ph){$('#refTable').innerHTML='';return}
+ if(T==='UV'){$('#refTable').innerHTML=ph.eg?`<p class="note">Band gap of ${esc(M.m)} ${esc(ph.n)}: <b>${ph.eg[0]} eV</b>, ${esc(ph.eg[1])}; absorption edge near ${fmt(HC/ph.eg[0],0)} nm. A typical literature value: measured gaps shift with crystallite size, defects, doping and the analysis method. Drawn as a dotted line on the Tauc plot (Figure › Reference peaks).</p>`:'<p class="note">No band gap stored for this phase.</p>';return}
+ const r=refs(ph);
  if(!r.length){$('#refTable').innerHTML=`<p class="note">No ${T} reference stored for this phase. Type your own peak centres in Peak fitting, or add them as a custom phase.</p>`;return}
  const xh=T==='XRD'?'2θ (°)':T==='Raman'?'cm⁻¹':cur().unit;
  $('#refTable').innerHTML=`<div class="scroll"><table><thead><tr><th>${T==='XRD'?'hkl':T==='Raman'?'Mode':'Assignment'}</th><th>${xh}</th>${T==='XRD'?'<th>d (Å)</th><th>I</th>':''}${T==='PL'?'<th>'+(cur().unit==='eV'?'nm':'eV')+'</th>':''}</tr></thead><tbody>${r.map(p=>`<tr><td class="l">${esc(p.l)}</td><td>${fmt(p.x,T==='XRD'?2:T==='PL'&&cur().unit==='eV'?2:0)}</td>${T==='XRD'?`<td>${fmt(+cur().lambda/(2*Math.sin(p.x*D2R/2)),4)}</td><td>${p.I}</td>`:''}${T==='PL'?`<td>${fmt(HC/p.x,cur().unit==='eV'?0:2)}</td>`:''}</tr>`).join('')}</tbody></table></div><p class="note">${esc(ph.src||'')}${ph.lat?' · a = '+ph.lat[0]+' Å'+(ph.lat[1]?', c = '+ph.lat[1]+' Å':''):''}. ${T==='PL'?'PL assignments are typical literature values and depend strongly on the sample; defect-band origins are debated.':'Literature values — check against ICDD/COD cards before publishing.'}</p>`}
@@ -719,11 +852,11 @@ $('#cDel').addEventListener('click',()=>{const M=allMats()[state.mat[state.type]
 
 /* ---------- datasets ---------- */
 function renderDs(){const L=ofType();$('#dsSum').textContent=L.length?L.length+' loaded':'';const n=shown().length;let vi=0;
- $('#dsList').innerHTML=L.map(d=>{const i=d.vis?vi++:-1;return`<div class="ds" data-id="${d.id}"><input type="checkbox" ${d.vis?'checked':''} aria-label="Show ${esc(d.name)}" data-a="vis"><input type="color" value="${esc(d.color||toHex(d.vis?colorOf(d,i,n):'#888888'))}" aria-label="Colour" data-a="color"><input type="text" value="${esc(d.name)}" aria-label="Legend name" data-a="name"><span class="mv"><button data-a="up" aria-label="Move up">↑</button><button data-a="down" aria-label="Move down">↓</button><button data-a="del" aria-label="Remove">×</button></span><small>${esc(d.file)} · ${d.x.length} pts · ${fmt(d.x[0],1)}–${fmt(d.x[d.x.length-1],1)} ${d.type==='PL'?unitOf(d):''}</small></div>`}).join('')||'<p class="note">No '+state.type+' files yet.</p>';
+ $('#dsList').innerHTML=L.map(d=>{const i=d.vis?vi++:-1;return`<div class="ds" data-id="${d.id}"><input type="checkbox" ${d.vis?'checked':''} aria-label="Show ${esc(d.name)}" data-a="vis"><input type="color" value="${esc(d.color||toHex(d.vis?colorOf(d,i,n):'#888888'))}" aria-label="Colour" data-a="color"><input type="text" value="${esc(d.name)}" aria-label="Legend name" data-a="name"><span class="mv"><button data-a="up" aria-label="Move up">↑</button><button data-a="down" aria-label="Move down">↓</button><button data-a="del" aria-label="Remove">×</button></span><small>${esc(d.file)} · ${d.x.length} pts · ${fmt(d.x[0],1)}–${fmt(d.x[d.x.length-1],1)} ${d.type==='PL'||d.type==='UV'?unitOf(d):''}${d.type==='UV'?`<select class="qs" data-a="qty" aria-label="Data type of ${esc(d.name)}">${Object.entries(UVQ).map(([k,v])=>`<option value="${k}"${(d.qty||'A')===k?' selected':''}>${v}</option>`).join('')}</select>`:''}</small></div>`}).join('')||'<p class="note">No '+tName()+' files yet.</p>';
  const opts=shown().map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');['#pkDs','#fitDs'].forEach(s=>{const v=$(s).value;$(s).innerHTML=opts||'<option value="">— no spectra shown —</option>';if(shown().some(d=>String(d.id)===v))$(s).value=v})}
 function toHex(c){if(c[0]==='#'&&c.length===7)return c;if(c[0]==='#'&&c.length===4)return'#'+[...c.slice(1)].map(h=>h+h).join('');const m=c.match(/\d+/g);return m?'#'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join(''):'#000000'}
 $('#dsList').addEventListener('input',e=>{const row=e.target.closest('.ds');if(!row)return;const d=datasets.find(x=>x.id==row.dataset.id);const a=e.target.dataset.a;
- if(a==='name'){d.name=e.target.value;renderDsOpts()}else if(a==='color')d.color=e.target.value;else if(a==='vis'){d.vis=e.target.checked;renderDs()}schedule()});
+ if(a==='name'){d.name=e.target.value;renderDsOpts()}else if(a==='qty')d.qty=e.target.value;else if(a==='color')d.color=e.target.value;else if(a==='vis'){d.vis=e.target.checked;renderDs()}schedule()});
 function renderDsOpts(){const opts=shown().map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');['#pkDs','#fitDs'].forEach(s=>{const v=$(s).value;$(s).innerHTML=opts;$(s).value=v})}
 $('#dsList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const row=b.closest('.ds');const d=datasets.find(x=>x.id==row.dataset.id);const a=b.dataset.a;
  const same=datasets.filter(x=>x.type===d.type),k=same.indexOf(d);
@@ -732,31 +865,34 @@ $('#dsList').addEventListener('click',e=>{const b=e.target.closest('button');if(
  renderDs();schedule()});
 $('#bAll').addEventListener('click',()=>{ofType().forEach(d=>d.vis=true);renderDs();schedule()});
 $('#bNone').addEventListener('click',()=>{ofType().forEach(d=>d.vis=false);renderDs();schedule()});
-$('#bClear').addEventListener('click',()=>{const n=ofType().length;if(!n)return;showSheet(`<h2>Remove ${n} ${state.type} spectra?</h2><p class="note">This can’t be undone unless you saved a project file.</p><div class="btns"><button class="btn pri" id="yes">Remove</button><button class="btn" data-close>Cancel</button></div>`);$('#yes').onclick=()=>{datasets=datasets.filter(d=>d.type!==state.type);delete fits[state.type];closeSheet();refreshAll()}});
+$('#bClear').addEventListener('click',()=>{const n=ofType().length;if(!n)return;showSheet(`<h2>Remove ${n} ${tName()} spectra?</h2><p class="note">This can’t be undone unless you saved a project file.</p><div class="btns"><button class="btn pri" id="yes">Remove</button><button class="btn" data-close>Cancel</button></div>`);$('#yes').onclick=()=>{datasets=datasets.filter(d=>d.type!==state.type);delete fits[state.type];closeSheet();refreshAll()}});
 
 /* ---------- upload flow ---------- */
 const drop=$('#drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('on')}));['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('on')}));
 drop.addEventListener('drop',e=>handleFiles([...e.dataTransfer.files]));$('#fileIn').addEventListener('change',e=>{handleFiles([...e.target.files]);e.target.value=''});
+function guessQty(name,y){if(/refl|%r\b|drs|diffuse/i.test(name))return'R';if(/trans|%t\b/i.test(name))return'T';if(/abs/i.test(name))return'A';return amax(y)>5?'T':'A'}
 function guessType(f,x){if(/\.(xrdml|ras|uxd)$/i.test(f))return'XRD';const a=x[0],b=x[x.length-1];
+ if(/uv|vis|absorb|transm|reflect|drs|tauc/i.test(f)&&a>=150&&b<=3500)return'UV';if(state.type==='UV'&&a>=150&&b<=3500)return'UV';
  if(b<15&&a>0.5)return'PL';if(b<=160&&a>=2&&b-a>5)return state.type==='Raman'&&a>=50?'Raman':'XRD';
  if(b>160&&state.type==='XRD')return a<250||b>1200?'Raman':'PL';return state.type}
 let pending=[];
 async function handleFiles(files){pending=[];const errs=[];
  for(const f of files){try{const txt=await f.text();const parts=/\.xrdml$/i.test(f.name)?parseXRDML(txt):parseText(txt,f.name);const base=f.name.replace(/\.[^.]+$/,'');
-  parts.forEach(p=>{const c=clean(p.x,p.y);const T=guessType(f.name,c.x);pending.push({file:f.name,name:base+(p.sub?' – '+p.sub:''),x:c.x,y:c.y,type:T,unit:T==='PL'?(c.x[c.x.length-1]<15?'eV':'nm'):undefined})})}
+  parts.forEach(p=>{const c=clean(p.x,p.y);const T=guessType(f.name,c.x);pending.push({file:f.name,name:base+(p.sub?' – '+p.sub:''),x:c.x,y:c.y,type:T,unit:T==='PL'?(c.x[c.x.length-1]<15?'eV':'nm'):undefined,qty:guessQty(f.name+' '+(p.sub||''),c.y)})})}
   catch(err){errs.push(f.name+': '+err.message)}}
  if(!pending.length){toast(errs[0]||'Nothing readable');return}
  const P=state.plot;
  showSheet(`<h2 id="shTitle">${pending.length} spectr${pending.length>1?'a':'um'} read — plot ${pending.length>1?'them':'it'}?</h2>
  ${errs.length?'<p class="note warn">'+errs.map(esc).join('<br>')+'</p>':''}
  <p class="note">Edit the legend names now (or later). Measurement type is guessed from the file — correct it if needed.</p>
- ${pending.map((p,i)=>`<div class="up"><label class="f"><span>Legend name</span><input type="text" data-u="${i}" value="${esc(p.name)}"></label><label class="f"><span>Type</span><select data-ut="${i}">${['XRD','Raman','PL'].map(t=>`<option ${t===p.type?'selected':''}>${t}</option>`).join('')}</select></label><small>${esc(p.file)} · ${p.x.length} points · x ${fmt(p.x[0],2)} to ${fmt(p.x[p.x.length-1],2)}</small></div>`).join('')}
+ ${pending.map((p,i)=>`<div class="up"><label class="f"><span>Legend name</span><input type="text" data-u="${i}" value="${esc(p.name)}"></label><label class="f"><span>Type</span><select data-ut="${i}">${['XRD','Raman','PL','UV'].map(t=>`<option value="${t}" ${t===p.type?'selected':''}>${t==='UV'?'UV-Vis':t}</option>`).join('')}</select></label><label class="f${p.type==='UV'?'':' hide'}" data-uqw="${i}"><span>UV-Vis data are</span><select data-uq="${i}">${Object.entries(UVQ).map(([k,v])=>`<option value="${k}"${p.qty===k?' selected':''}>${v}${k==='A'?'':' (% or 0–1)'}</option>`).join('')}</select></label><small>${esc(p.file)} · ${p.x.length} points · x ${fmt(p.x[0],2)} to ${fmt(p.x[p.x.length-1],2)}</small></div>`).join('')}
  <div class="row"><label class="f"><span>Arrangement</span><select id="uMode"><option value="stack">stacked</option><option value="overlay">superimposed</option><option value="panels">separate panels</option></select></label>
  <label class="f"><span>Legend</span><select id="uLeg"><option value="tr">inside, top right</option><option value="tl">inside, top left</option><option value="out">outside, right</option><option value="below">below</option><option value="curve">beside each curve</option><option value="none">none</option></select></label></div>
  <label class="f"><span>Y-axis title (leave as is for the default)</span><input type="text" id="uY" placeholder="${esc(defY())}" value="${esc(P.yt[state.type]||'')}"></label>
  <div class="btns"><button class="btn pri" id="uPlot">Plot now</button><button class="btn" id="uAdd">Add without plotting</button><button class="btn" data-close>Cancel</button></div>`);
+ $('#shBody').onchange=e=>{const i=e.target.dataset.ut;if(i!=null){const w=$(`[data-uqw="${i}"]`);if(w)w.classList.toggle('hide',e.target.value!=='UV')}};
  $('#uMode').value=P.mode;$('#uLeg').value=P.legend==='custom'?'tr':P.legend;
- const commit=vis=>{const types=new Set();pending.forEach((p,i)=>{p.name=$(`[data-u="${i}"]`).value||p.name;p.type=$(`[data-ut="${i}"]`).value;if(p.type==='PL'&&!p.unit)p.unit=p.x[p.x.length-1]<15?'eV':'nm';types.add(p.type);datasets.push({id:seq++,vis,demo:false,color:null,...p})});
+ const commit=vis=>{const types=new Set();pending.forEach((p,i)=>{p.name=$(`[data-u="${i}"]`).value||p.name;p.type=$(`[data-ut="${i}"]`).value;if(p.type==='UV')p.qty=$(`[data-uq="${i}"]`).value;else delete p.qty;if(p.type==='PL'&&!p.unit)p.unit=p.x[p.x.length-1]<15?'eV':'nm';types.add(p.type);datasets.push({id:seq++,vis,demo:false,color:null,...p})});
   if(vis){state.plot.mode=$('#uMode').value;state.plot.legend=$('#uLeg').value;const y=$('#uY').value.trim();const T=[...types][0];state.plot.yt[T]=y;if(types.size===1)state.type=T}
   closeSheet();state.view='data';refreshAll();toast(pending.length+' added'+(vis?'':' (hidden — tick them in Data files to plot)'))};
  $('#uPlot').onclick=()=>commit(true);$('#uAdd').onclick=()=>commit(false)}
@@ -773,6 +909,10 @@ function demo(){const r=rng(7),add=[];const ana=DB[0].ph[0],rut=DB[0].ph[1];
   add.push({type:'XRD',name:'Demo '+tag+(ru?' (+ rutile)':''),file:'synthetic',x,y})});
  [[144,9,1,'A'],[146.5,14,0.75,'B']].forEach(([c0,w,s,tag])=>{const x=[],y=[];for(let t=80;t<=800;t+=1){let v=30+0.02*t;[[c0,100*s,w],[197,8*s,12],[399,25*s,22],[516,22*s,24],[639,35*s,26]].forEach(([c,h,ww])=>v+=h*10/(1+4*((t-c)/ww)**2));x.push(t);y.push(v+gauss(r)*4)}add.push({type:'Raman',name:'Demo '+tag,file:'synthetic',x,y})});
  [[1,0.25,'A'],[0.6,0.9,'B']].forEach(([a,b,tag])=>{const x=[],y=[];for(let t=340;t<=700;t+=0.5){const E=HC/t;let v=a*900*Math.exp(-G4*((E-3.2)/0.12)**2)+b*600*Math.exp(-G4*((E-2.5)/0.45)**2)+300*Math.exp(-G4*((E-2.3)/0.35)**2)*a;x.push(t);y.push(v+20+gauss(r)*6)}add.push({type:'PL',unit:'nm',name:'Demo '+tag,file:'synthetic',x,y})});
+ {const x=[],y=[],x2=[],y2=[];for(let l=250;l<=800;l+=1){const E=HC/l;
+  let A=E>3.30?Math.sqrt(51.4*(E-3.30))/E:0.08*Math.exp((E-3.30)/0.04);A=Math.min(3,A+0.04*(400/l)**2)+gauss(r)*0.003;x.push(l);y.push(A);
+  const F=(E>3.20?18.75*(E-3.20)**2/E:0.05*Math.exp((E-3.20)/0.05))+0.03,R=1+F-Math.sqrt(F*F+2*F);x2.push(l);y2.push(100*R+gauss(r)*0.15)}
+  add.push({type:'UV',qty:'A',tauc:'d',name:'Demo film, absorbance (direct gap 3.30 eV)',file:'synthetic',x,y},{type:'UV',qty:'R',tauc:'i',name:'Demo powder, diffuse reflectance (indirect gap 3.20 eV)',file:'synthetic',x:x2,y:y2})}
  add.forEach(d=>datasets.push({id:seq++,vis:true,demo:true,color:null,...d}))}
 $('#bDemo').addEventListener('click',()=>{datasets=datasets.filter(d=>!d.demo);demo();refreshAll();toast('Demo spectra loaded (synthetic)')});
 
