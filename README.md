@@ -27,6 +27,8 @@ All tabs share smoothing, baseline correction, normalisation, figure styling and
 
 The x axis can be wavelength (nm) or photon energy (eV), with E = 1239.84/λ.
 
+**X-range.** *X from / to* under *UV-Vis data* sets the range in the current unit. It limits the data used for the plot, the Tauc analysis and band fits. Switching between nm and eV converts it.
+
 **Tauc plot.** The *Tauc plot* view plots (Q·hν)^n against hν, where Q is α, A or F(R):
 
 | Transition | n |
@@ -41,6 +43,7 @@ The band gap E_g is where the straight-line fit to the absorption edge meets the
 - **Automatic fit range:** *Find the linear region automatically* picks the steepest straight part of the edge for each spectrum and widens it while the fit stays linear (R² ≥ 0.99).
 - **Manual fit range:** enter *Linear fit from / to* (eV) yourself.
 - **Baseline correction (optional):** E_g is taken where the edge fit meets a line through the sub-gap region, not the zero line. This helps when there is absorption below the gap from defects or scattering.
+- **Tauc plot x-axis (optional):** *Tauc plot x-axis from / to* (eV) changes only what is shown, not the band gap. The y axis rescales to the data in that range.
 - **Reference value:** a literature band gap for the selected material and phase is shown as a dotted line. Measured gaps shift with crystallite size, defects, doping and the analysis method, so treat it as a guide.
 
 **Band fitting.** *Peak fitting* works on UV-Vis spectra too. Use it for absorption bands such as plasmon resonances, d–d and charge-transfer bands, or excitonic peaks.

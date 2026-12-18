@@ -178,6 +178,11 @@ i.un{font-style:normal}
     <label class="f"><span>X axis</span><select data-s="xu"><option value="nm">Wavelength (nm)</option><option value="eV">Photon energy (eV)</option></select></label>
   </div>
   <div class="row">
+    <label class="f"><span>X from <i class="xuu"></i></span><input type="number" step="any" data-s="xmin" placeholder="full range"></label>
+    <label class="f"><span>X to <i class="xuu"></i></span><input type="number" step="any" data-s="xmax" placeholder="full range"></label>
+  </div>
+  <p class="note">The x-range limits the data used for the plot, the Tauc analysis and band fits. It is the same setting as X from / X to under Processing.</p>
+  <div class="row">
     <label class="f"><span>Film thickness (nm), for α</span><input type="number" step="any" min="0" data-s="thick" placeholder="not set"></label>
     <div></div>
   </div>
@@ -197,6 +202,10 @@ i.un{font-style:normal}
   <div class="row" data-show="tbase:true">
     <label class="f"><span>Baseline from (eV)</span><input type="number" step="any" data-s="blo" placeholder="auto"></label>
     <label class="f"><span>to (eV)</span><input type="number" step="any" data-s="bhi" placeholder="auto"></label>
+  </div>
+  <div class="row">
+    <label class="f"><span>Tauc plot x-axis from (eV)</span><input type="number" step="any" data-s="txlo" placeholder="auto"></label>
+    <label class="f"><span>to (eV)</span><input type="number" step="any" data-s="txhi" placeholder="auto"></label>
   </div>
   <div class="btns"><button class="btn sm pri" id="bTauc">Show Tauc plot</button><button class="btn sm" id="bTAuto">Find the linear region automatically</button></div>
   <div id="tcOut"></div>
@@ -496,7 +505,7 @@ const DEF={
   fit:{from:'',to:'',centers:'',prof:'pv',cmode:'tol',ctol:0.2,w0:0.3,bg:'lin',K:0.9,inst:0}},
  Raman:{tol:8,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:5,alsP:0.01,poly:3,snipW:80,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'l',cmode:'tol',ctol:5,w0:10,bg:'lin',K:0.9,inst:0}},
- UV:{xu:'nm',yshow:'raw',thick:'',tauc:'d',tlo:'',thi:'',tbase:false,blo:'',bhi:'',tol:10,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:6,alsP:0.01,poly:2,snipW:100,showBase:false,norm:'none',normAt:'',prom:4,
+ UV:{xu:'nm',yshow:'raw',thick:'',tauc:'d',tlo:'',thi:'',txlo:'',txhi:'',tbase:false,blo:'',bhi:'',tol:10,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:6,alsP:0.01,poly:2,snipW:100,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'g',cmode:'tol',ctol:10,w0:40,bg:'lin',K:0.9,inst:0}},
  PL:{unit:'nm',jac:true,tol:12,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:6,alsP:0.01,poly:2,snipW:150,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'g',cmode:'tol',ctol:10,w0:40,bg:'const',K:0.9,inst:0}}};
@@ -839,7 +848,10 @@ function drawTauc(){const el=$('#plot'),P=state.plot,L=shown(),n=L.length;Zc=sty
    tr.push({x:[Eg],y:[f.base?f.base.m*Eg+f.base.b:0],type:'scatter',mode:'markers',marker:{color:col,size:9*Z.g,symbol:'diamond'},showlegend:false,hovertemplate:`E<sub>g</sub> = ${fmt(Eg,3)} eV<extra>${esc(d.name)}</extra>`})}
   else ytop=Math.max(ytop,amax(t.T))});
  if(!tr.length){Plotly.purge(el);el.innerHTML='<div class="empty">No UV-Vis data in range for a Tauc plot.</div>';lastFig=null;return}
- const xr=[x0,isFinite(fitHi)?Math.min(x1,fitHi+1.0):x1],rows=[{w:1,traces:tr,yt:taucY(L),yr:[0,(ytop||1)*1.15]}],Lay=buildLayout(rows,xr,'Photon energy h<i>ν</i> (eV)');
+ const S=cur(),ua=S.txlo!==''&&isFinite(+S.txlo),ub=S.txhi!==''&&isFinite(+S.txhi);
+ const xr=[ua?+S.txlo:x0,ub?+S.txhi:isFinite(fitHi)?Math.min(x1,fitHi+1.0):x1];
+ if(ua||ub){let m=0;L.forEach(d=>{const t=taucOf(d);t.E.forEach((E,i)=>{if(E>=xr[0]&&E<=xr[1]&&t.T[i]>m)m=t.T[i]})});if(m>0)ytop=m}
+ const rows=[{w:1,traces:tr,yt:taucY(L),yr:[0,(ytop||1)*1.15]}],Lay=buildLayout(rows,xr,'Photon energy h<i>ν</i> (eV)');
  const ph=curPhase();if(ph&&ph.eg&&P.ref!=='none'&&ph.eg[0]>=xr[0]&&ph.eg[0]<=xr[1]){Lay.margin.t=44*Z.g;
   Lay.shapes.push({type:'line',xref:'x',yref:'paper',x0:ph.eg[0],x1:ph.eg[0],y0:0,y1:1,line:{color:'#888',width:Z.g,dash:'dot'},layer:'below'});
   Lay.annotations.push({x:ph.eg[0],y:1,xref:'x',yref:'paper',yanchor:'bottom',showarrow:false,text:esc(ph.n)+', '+ph.eg[0]+' eV (ref.)',font:{size:Z.ns,color:P.cAn||P.cTxt||'#666'}})}
@@ -861,19 +873,20 @@ function target(el){if(el.dataset.s)return[cur(),el.dataset.s];if(el.dataset.f)r
 function readVal(el){if(el.type==='checkbox')return el.checked;if(el.type==='number'||'num'in el.dataset)return el.value===''?'':+el.value;return el.value}
 let rT;function schedule(){clearTimeout(rT);rT=setTimeout(()=>{draw();save()},70)}
 document.addEventListener('input',e=>{const el=e.target,t=target(el);if(!t)return;const prev=t[0][t[1]];t[0][t[1]]=readVal(el);
+ if(el.dataset.s)$$(`[data-s="${el.dataset.s}"]`).forEach(o=>{if(o!==el&&o.type!=='checkbox')o.value=el.value});  // a setting can have a field in two steps
  if(el.dataset.p==='jour'){setJour(prev,state.plot.jour);syncUI();schedule();return}
  if(el.dataset.s==='unit'){const S=cur();S.tol=S.unit==='eV'?0.06:12;S.fit.ctol=S.unit==='eV'?0.05:10;S.fit.w0=S.unit==='eV'?0.2:40;S.xmin='';S.xmax='';S.fit.from='';S.fit.to='';S.fit.centers='';delete fits.PL;refreshAll();return}
  if(el.dataset.s==='lambda'){renderRef()}
- if(el.dataset.s==='xu'&&state.type==='UV'){const S=cur();S.xmin='';S.xmax='';uvFitUnits(S);syncUI()}
+ if(el.dataset.s==='xu'&&state.type==='UV'){const S=cur(),cv=v=>v===''||!(+v>0)?'':+fmt(HC/+v,S.xu==='eV'?4:1),a=cv(S.xmax),b=cv(S.xmin);S.xmin=a;S.xmax=b;uvFitUnits(S);syncUI()}
  condUI();if(el.dataset.f)return save();schedule()});
 function syncUI(){$$('[data-s],[data-f],[data-p]').forEach(el=>{const t=target(el);const v=t[0][t[1]];if(el.type==='checkbox')el.checked=!!v;else el.value=v??''});
  $('#xt').value=state.plot.xt[xKey()]||'';$('#xt').placeholder=defX().replace(/<\/?su[bp]>/g,'');$('#yt').value=state.plot.yt[state.type]||'';$('#yt').placeholder=defY();condUI()}
-// Choosing a journal style sets its font size and line width in pt; going back to custom restores the pixel defaults.
-// Per-element sizes are cleared when the units change (pt ↔ px).
 // The UV-Vis x axis switched between nm and eV: convert the fit centres and range, and restart the fit.
-function uvFitUnits(S){const F=S.fit,ev=S.xu==='eV',cv=v=>v===''||!(+v>0)?'':+fmt(HC/+v,ev?3:1);
+function uvFitUnits(S){const F=S.fit,ev=S.xu==='eV',cv=v=>v===''||!(+v>0)?'':+fmt(HC/+v,ev?4:1);
  F.centers=String(F.centers).split(/[,\s;]+/).map(Number).filter(v=>v>0).map(v=>HC/v).sort((a,b)=>a-b).map(v=>fmt(v,ev?3:1)).join(', ');
  const a=cv(F.to),b=cv(F.from);F.from=a;F.to=b;F.ctol=ev?0.05:10;F.w0=ev?0.3:40;delete fits.UV;if(state.view==='fit')state.view='data'}
+// Choosing a journal style sets its font size and line width in pt; going back to custom restores the pixel defaults.
+// Per-element sizes are cleared when the units change (pt ↔ px).
 function setJour(prev,next){const P=state.plot,J=JOUR[next];if(J){P.fs=J.pt;P.lw=J.lw||1;P.box=J.box!==false;P.jw='';P.jh=''}else{P.fs=PDEF.fs;P.lw=PDEF.lw}
  if(!!JOUR[prev]!==!!J)for(const k of['asz','tsz','lsz','nsz'])P[k]=''}
 function figUI(){const P=state.plot,E=expSize(),u=E.j?'(pt)':'(px)',fs=+P.fs>0?+P.fs:E.j?E.j.pt:16;
@@ -887,6 +900,7 @@ function figUI(){const P=state.plot,E=expSize(),u=E.j?'(pt)':'(px)',fs=+P.fs>0?+
  const box=$('#tcols');if(!box.children.length)box.innerHTML=TCOL.map(([k,n])=>`<label class="f"><span>${n}</span><span class="cpk"><input type="color" data-tc="${k}" aria-label="${n} colour"><button type="button" class="btn sm" data-tca="${k}" title="Back to automatic">auto</button></span></label>`).join('');
  for(const[k]of TCOL){const c=box.querySelector(`[data-tc="${k}"]`),b=box.querySelector(`[data-tca="${k}"]`);if(document.activeElement!==c)c.value=C[k];b.disabled=!P[k];b.textContent=P[k]?'auto':'(auto)'}}
 function condUI(){const T=state.type,S=cur();figUI();
+ $$('i.xuu').forEach(i=>i.textContent=T==='UV'?'('+(S.xu==='eV'?'eV':'nm')+')':'');
  $$('[data-only]').forEach(el=>el.classList.toggle('hide',!el.dataset.only.split(',').includes(T)));
  $$('[data-show]').forEach(el=>{const [k,v]=el.dataset.show.split(':');el.classList.toggle('hide',String(S[k])!==v)});
  $$('[data-hide]').forEach(el=>{const [k,v]=el.dataset.hide.split(':');el.classList.toggle('hide',String(S[k])===v)});
