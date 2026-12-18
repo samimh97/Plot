@@ -43,6 +43,12 @@ The band gap E_g is where the straight-line fit to the absorption edge meets the
 - **Baseline correction (optional):** E_g is taken where the edge fit meets a line through the sub-gap region, not the zero line. This helps when there is absorption below the gap from defects or scattering.
 - **Reference value:** a literature band gap for the selected material and phase is shown as a dotted line. Measured gaps shift with crystallite size, defects, doping and the analysis method, so treat it as a guide.
 
+**Band fitting.** *Peak fitting* works on UV-Vis spectra too. Use it for absorption bands such as plasmon resonances, d–d and charge-transfer bands, or excitonic peaks.
+- **What is fitted:** the spectrum as plotted (absorbance, F(R) or α).
+- **Units:** bands are close to Gaussian in photon energy, so set the x axis to eV for band fitting. Switching between nm and eV converts the peak centres and fit range.
+- **Results:** each band's centre in eV and nm, FWHM, height and area share.
+- **Transmittance and reflectance:** plot these as absorbance or Kubelka–Munk first, because as measured they show bands as dips.
+
 **Results.** The table gives E_g, the baseline-corrected E_g, the edge wavelength, the fit range and R². *Copy results* copies the table for pasting into a spreadsheet. *Download Tauc data (CSV)* saves the plotted points and fits.
 
 ## Files you can load
