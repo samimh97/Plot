@@ -183,6 +183,11 @@ i.un{font-style:normal}
   </div>
   <p class="note">The x-range limits the data used for the plot, the Tauc analysis and band fits. It is the same setting as X from / X to under Processing.</p>
   <div class="row">
+    <label class="f"><span>Y from</span><input type="number" step="any" data-s="ymin" placeholder="auto"></label>
+    <label class="f"><span>Y to</span><input type="number" step="any" data-s="ymax" placeholder="auto"></label>
+  </div>
+  <p class="note">The y-range only changes what is shown, in the units plotted. It is cleared when you change Plot as.</p>
+  <div class="row">
     <label class="f"><span>Film thickness (nm), for α</span><input type="number" step="any" min="0" data-s="thick" placeholder="not set"></label>
     <div></div>
   </div>
@@ -206,6 +211,10 @@ i.un{font-style:normal}
   <div class="row">
     <label class="f"><span>Tauc plot x-axis from (eV)</span><input type="number" step="any" data-s="txlo" placeholder="auto"></label>
     <label class="f"><span>to (eV)</span><input type="number" step="any" data-s="txhi" placeholder="auto"></label>
+  </div>
+  <div class="row">
+    <label class="f"><span>Tauc plot y-axis from</span><input type="number" step="any" data-s="tylo" placeholder="0"></label>
+    <label class="f"><span>to</span><input type="number" step="any" data-s="tyhi" placeholder="auto"></label>
   </div>
   <div class="btns"><button class="btn sm pri" id="bTauc">Show Tauc plot</button><button class="btn sm" id="bTAuto">Find the linear region automatically</button></div>
   <div id="tcOut"></div>
@@ -391,6 +400,9 @@ const HC=1239.84193, D2R=Math.PI/180;
 const isCu=l=>Math.abs(+l-1.5406)<0.002||Math.abs(+l-1.5418)<0.002;  // Kα₂ stripping uses the Cu Kα₂/Kα₁ ratio
 const fmt=(v,d=3)=>v==null||!isFinite(v)?'–':(+v).toFixed(d);
 const sum=a=>a.reduce((s,v)=>s+v,0);
+// A y-axis range from the limits typed (either may be empty: that end follows the data, with 5 % padding).
+function yLim(traces,lo,hi){let mn=Infinity,mx=-Infinity;for(const t of traces)for(const v of t.y||[])if(v!=null&&isFinite(v)){if(v<mn)mn=v;if(v>mx)mx=v}
+ if(!isFinite(mn)){mn=0;mx=1}const p=(mx-mn||Math.abs(mx)||1)*.05;return[lo!==''&&isFinite(+lo)?+lo:mn-p,hi!==''&&isFinite(+hi)?+hi:mx+p]}
 // max/min without spreading (Math.max(...a) fails on very long arrays)
 const amax=a=>{let m=-Infinity;for(const v of a)if(v>m)m=v;return m},amin=a=>{let m=Infinity;for(const v of a)if(v<m)m=v;return m};
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),3200)}
@@ -505,7 +517,7 @@ const DEF={
   fit:{from:'',to:'',centers:'',prof:'pv',cmode:'tol',ctol:0.2,w0:0.3,bg:'lin',K:0.9,inst:0}},
  Raman:{tol:8,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:5,alsP:0.01,poly:3,snipW:80,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'l',cmode:'tol',ctol:5,w0:10,bg:'lin',K:0.9,inst:0}},
- UV:{xu:'nm',yshow:'raw',thick:'',tauc:'d',tlo:'',thi:'',txlo:'',txhi:'',tbase:false,blo:'',bhi:'',tol:10,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:6,alsP:0.01,poly:2,snipW:100,showBase:false,norm:'none',normAt:'',prom:4,
+ UV:{xu:'nm',yshow:'raw',thick:'',tauc:'d',tlo:'',thi:'',txlo:'',txhi:'',tylo:'',tyhi:'',ymin:'',ymax:'',tbase:false,blo:'',bhi:'',tol:10,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:6,alsP:0.01,poly:2,snipW:100,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'g',cmode:'tol',ctol:10,w0:40,bg:'lin',K:0.9,inst:0}},
  PL:{unit:'nm',jac:true,tol:12,xmin:'',xmax:'',smooth:1,sgOrd:2,base:'none',alsL:6,alsP:0.01,poly:2,snipW:150,showBase:false,norm:'none',normAt:'',prom:4,
   fit:{from:'',to:'',centers:'',prof:'g',cmode:'tol',ctol:10,w0:40,bg:'const',K:0.9,inst:0}}};
@@ -773,6 +785,7 @@ function draw(){
  const sticks=P.ref==='sticks'&&state.type==='XRD'&&rf.length;
  if(sticks){const xs=[],ys=[];rf.forEach(r=>{xs.push(r.x,r.x,null);ys.push(0,r.I,null)});const ph=curPhase();
   rows.push({w:P.mode==='panels'?0.55:0.2,ref:true,yr:[0,115],traces:[{x:xs,y:ys,type:'scatter',mode:'lines',line:{color:Z.cLn,width:1.6*Z.g},name:ph.n+' ref.',hoverinfo:'skip',showlegend:false}]})}
+ if(state.type==='UV'&&(S.ymin!==''||S.ymax!==''))rows.forEach(r=>{if(!r.ref)r.yr=yLim(r.traces,S.ymin,S.ymax)});
  const L=buildLayout(rows,xr);
  if(sticks){const k=rows[rows.length-1].axk;const ph=curPhase(),M=allMats()[state.mat[state.type]];L.annotations.push({xref:'x'+k+' domain',yref:'y'+k+' domain',x:0.99,y:0.95,xanchor:'right',yanchor:'top',showarrow:false,text:(M?M.m+' ':'')+esc(ph.n)+(ph.src?' ('+esc(ph.src)+')':''),font:{size:Z.ns,color:Z.cAn}})}
  if(rf.length&&(P.ref==='lines'||(P.ref==='sticks'&&state.type!=='XRD'))){rf.forEach(r=>{L.shapes.push({type:'line',xref:'x',yref:'paper',x0:r.x,x1:r.x,y0:0,y1:1,line:{color:'#888',width:Z.g,dash:'dot'},layer:'below'})})}
@@ -851,7 +864,8 @@ function drawTauc(){const el=$('#plot'),P=state.plot,L=shown(),n=L.length;Zc=sty
  const S=cur(),ua=S.txlo!==''&&isFinite(+S.txlo),ub=S.txhi!==''&&isFinite(+S.txhi);
  const xr=[ua?+S.txlo:x0,ub?+S.txhi:isFinite(fitHi)?Math.min(x1,fitHi+1.0):x1];
  if(ua||ub){let m=0;L.forEach(d=>{const t=taucOf(d);t.E.forEach((E,i)=>{if(E>=xr[0]&&E<=xr[1]&&t.T[i]>m)m=t.T[i]})});if(m>0)ytop=m}
- const rows=[{w:1,traces:tr,yt:taucY(L),yr:[0,(ytop||1)*1.15]}],Lay=buildLayout(rows,xr,'Photon energy h<i>ν</i> (eV)');
+ const ty=[S.tylo!==''&&isFinite(+S.tylo)?+S.tylo:0,S.tyhi!==''&&isFinite(+S.tyhi)?+S.tyhi:(ytop||1)*1.15];
+ const rows=[{w:1,traces:tr,yt:taucY(L),yr:ty}],Lay=buildLayout(rows,xr,'Photon energy h<i>ν</i> (eV)');
  const ph=curPhase();if(ph&&ph.eg&&P.ref!=='none'&&ph.eg[0]>=xr[0]&&ph.eg[0]<=xr[1]){Lay.margin.t=44*Z.g;
   Lay.shapes.push({type:'line',xref:'x',yref:'paper',x0:ph.eg[0],x1:ph.eg[0],y0:0,y1:1,line:{color:'#888',width:Z.g,dash:'dot'},layer:'below'});
   Lay.annotations.push({x:ph.eg[0],y:1,xref:'x',yref:'paper',yanchor:'bottom',showarrow:false,text:esc(ph.n)+', '+ph.eg[0]+' eV (ref.)',font:{size:Z.ns,color:P.cAn||P.cTxt||'#666'}})}
@@ -877,6 +891,7 @@ document.addEventListener('input',e=>{const el=e.target,t=target(el);if(!t)retur
  if(el.dataset.p==='jour'){setJour(prev,state.plot.jour);syncUI();schedule();return}
  if(el.dataset.s==='unit'){const S=cur();S.tol=S.unit==='eV'?0.06:12;S.fit.ctol=S.unit==='eV'?0.05:10;S.fit.w0=S.unit==='eV'?0.2:40;S.xmin='';S.xmax='';S.fit.from='';S.fit.to='';S.fit.centers='';delete fits.PL;refreshAll();return}
  if(el.dataset.s==='lambda'){renderRef()}
+ if(el.dataset.s==='yshow'&&state.type==='UV'){const S=cur();S.ymin='';S.ymax='';syncUI()}  // the y units change
  if(el.dataset.s==='xu'&&state.type==='UV'){const S=cur(),cv=v=>v===''||!(+v>0)?'':+fmt(HC/+v,S.xu==='eV'?4:1),a=cv(S.xmax),b=cv(S.xmin);S.xmin=a;S.xmax=b;uvFitUnits(S);syncUI()}
  condUI();if(el.dataset.f)return save();schedule()});
 function syncUI(){$$('[data-s],[data-f],[data-p]').forEach(el=>{const t=target(el);const v=t[0][t[1]];if(el.type==='checkbox')el.checked=!!v;else el.value=v??''});
