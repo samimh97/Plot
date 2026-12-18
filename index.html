@@ -353,8 +353,11 @@ td.l{text-align:left}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HC=1239.84193, D2R=Math.PI/180;
+const isCu=l=>Math.abs(+l-1.5406)<0.002||Math.abs(+l-1.5418)<0.002;  // Kα₂ stripping uses the Cu Kα₂/Kα₁ ratio
 const fmt=(v,d=3)=>v==null||!isFinite(v)?'–':(+v).toFixed(d);
 const sum=a=>a.reduce((s,v)=>s+v,0);
+// max/min without spreading (Math.max(...a) fails on very long arrays)
+const amax=a=>{let m=-Infinity;for(const v of a)if(v>m)m=v;return m},amin=a=>{let m=Infinity;for(const v of a)if(v<m)m=v;return m};
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),3200)}
 
 /* ---------- reference database (approximate literature values; verify against ICDD/COD for publication) ---------- */
@@ -482,27 +485,43 @@ function curPhase(){const M=allMats()[state.mat[state.type]];return M?M.ph[state
 
 /* ---------- persistence ---------- */
 const LS='spectralab.v1';
-function save(){try{const body={state,custom,datasets};let s=JSON.stringify(body);if(s.length>4e6)s=JSON.stringify({state,custom,datasets:[]});localStorage.setItem(LS,s)}catch(e){}}
+let saveWarned=false;
+function save(){let full=true;try{const body={state,custom,datasets};let s=JSON.stringify(body);if(s.length>4e6){s=JSON.stringify({state,custom,datasets:[]});full=false}localStorage.setItem(LS,s)}catch(e){full=false}
+ if(!full&&!saveWarned){saveWarned=true;setTimeout(()=>toast('Too much data for this browser to remember — use Project › Save project to keep your spectra'),0)}}
 function merge(dst,src){for(const k in src){if(src[k]&&typeof src[k]==='object'&&!Array.isArray(src[k])&&dst[k]&&typeof dst[k]==='object')merge(dst[k],src[k]);else dst[k]=src[k]}return dst}
 function loadObj(o){if(o.state){const s=clone({type:'XRD',mat:{XRD:0,Raman:0,PL:0,UV:0},ph:{XRD:0,Raman:0,PL:0,UV:0},per:clone(DEF),plot:clone(PDEF),view:'data'});state=merge(s,o.state);state.view='data'}
  if(Array.isArray(o.custom))custom=o.custom;if(Array.isArray(o.datasets)){datasets=o.datasets;seq=1+Math.max(0,...datasets.map(d=>d.id||0))}}
 let restored=false;try{const s=localStorage.getItem(LS);if(s){loadObj(JSON.parse(s));restored=true}}catch(e){}
 
 /* ---------- parsing ---------- */
+// Text table reader. The separator is detected once per file (tab, semicolon, comma, or spaces); quoted cells, trailing separators,
+// Unicode minus signs and decimal commas (1,23) are handled, so European-locale exports are not split at the decimal comma.
+function sepOf(lines){const smp=lines.filter(l=>/\d/.test(l)).slice(-80);if(!smp.length)return' ';const has=c=>smp.filter(l=>l.includes(c)).length>=smp.length*.5;
+ if(has('\t'))return'\t';if(has(';'))return';';
+ if(has(',')){const dc=/^[-+]?\d+(,\d+)?([eE][-+]?\d+)?$/,ok=smp.filter(l=>{const t=l.trim().split(/\s+/);return t.length>=2&&t.every(x=>dc.test(x))}).length;return ok>=smp.length*.5?' ':','}
+ return' '}
+function cellsOfLine(L,sep){let t;if(sep===' ')t=L.trim().split(/\s+/);else{t=[];let c='',q=false;for(const ch of L){if(ch==='"'&&(q||!c.trim())){q=!q;continue}if(ch===sep&&!q){t.push(c);c=''}else c+=ch}t.push(c)}
+ t=t.map(x=>x.trim());while(t.length&&t[0]===''&&sep==='\t')t.shift();while(t.length&&t[t.length-1]==='')t.pop();return t}
+const numOf=(x,sep)=>{x=x.replace(/[−–]/g,'-');if(sep!==','&&/^[-+]?\d*,\d+([eE][-+]?\d+)?$/.test(x))x=x.replace(',','.');return x===''?NaN:Number(x)};
 function parseText(txt,fname){
  if((txt.slice(0,4000).match(/\u0000/g)||[]).length>3)throw new Error('looks like a binary file — export it as text (.xy/.csv/.txt)');
- const lines=txt.split(/\r?\n/),rows=[];let header=null,lastText=null;
- for(const raw of lines){const L=raw.trim();if(!L)continue;
-  let toks;if(L.includes(';'))toks=L.split(';').map(t=>t.trim().replace(',','.'));else toks=L.split(/[\s,]+/);
-  const nums=[];for(const t of toks){if(t==='')continue;const v=Number(t);if(!isFinite(v))break;nums.push(v)}
-  if(nums.length>=2&&isFinite(Number(toks[0]))){if(!header&&lastText)header=lastText;rows.push(nums)}else{lastText=L}}
+ const lines=txt.replace(/^﻿/,'').split(/\r\n|\n|\r/),sep=sepOf(lines),rows=[];let header=null,lastText=null;
+ for(const raw of lines){const L=raw.trim();if(!L)continue;const toks=cellsOfLine(raw,sep);
+  const nums=[];for(const t of toks){const v=numOf(t,sep);if(!isFinite(v))break;nums.push(v)}
+  if(nums.length>=2){if(!header&&lastText)header=lastText;rows.push(nums)}else{lastText=raw}}
  if(rows.length<5)throw new Error('no two-column numeric data found');
  const cnt={};rows.forEach(r=>cnt[r.length]=(cnt[r.length]||0)+1);
  const nc=+Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0];
  const good=rows.filter(r=>r.length>=nc);const out=[];
- let names=null;if(header){const h=header.split(header.includes(';')?';':header.includes(',')?',':/\t|\s{2,}/).map(s=>s.trim()).filter(Boolean);if(h.length===nc)names=h}
+ let names=null;if(header){const h=(sep===' '?header.trim().split(/\t|\s{2,}/).map(x=>x.trim()):cellsOfLine(header,sep)).filter(Boolean);if(h.length===nc)names=h}
  for(let c=1;c<nc;c++){out.push({x:good.map(r=>r[0]),y:good.map(r=>r[c]),sub:nc>2?(names?names[c]:'column '+(c+1)):''})}
  return out}
+// Reads a file as text: recognises UTF-16 (Windows "Unicode text") and Windows-1252, and explains Excel workbooks.
+async function readText(f){const b=new Uint8Array(await f.arrayBuffer());
+ if(b[0]===0x50&&b[1]===0x4B||b[0]===0xD0&&b[1]===0xCF)throw new Error('this is an Excel workbook — save the sheet as CSV or tab-delimited text and add that file');
+ let enc='utf-8';if(b[0]===0xFF&&b[1]===0xFE)enc='utf-16le';else if(b[0]===0xFE&&b[1]===0xFF)enc='utf-16be';
+ else{let z0=0,z1=0;const n=Math.min(b.length,4000);for(let i=0;i<n;i++)if(!b[i])i%2?z1++:z0++;if(z1>n/8)enc='utf-16le';else if(z0>n/8)enc='utf-16be'}
+ let t=new TextDecoder(enc).decode(b);if(enc==='utf-8'&&t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(b);return t}
 function parseXRDML(txt){
  const doc=new DOMParser().parseFromString(txt,'application/xml');
  if(doc.getElementsByTagName('parsererror').length)throw new Error('XRDML could not be read as XML');
@@ -562,7 +581,6 @@ function strip2(x,y,lam){const r=1.54443/1.54056,out=y.slice();for(let i=0;i<x.l
 function unitOf(ds){return ds.type==='PL'?(ds.unit||'nm'):ds.type==='UV'?'nm':ds.type==='XRD'?'deg':'cm-1'}
 /* ---------- UV-Vis ---------- */
 const UVQ={A:'Absorbance',T:'Transmittance',R:'Reflectance'};
-const amax=a=>{let m=-Infinity;for(const v of a)if(v>m)m=v;return m};
 const pct=(ds,y)=>(ds.qty||'A')!=='A'&&amax(y)>1.5;  // %T / %R rather than fractions
 // Convert one UV-Vis spectrum: mode raw | abs | km | alpha; xu nm | eV. Reflectance data give F(R) for km and alpha.
 function uvConv(ds,x,y,mode,xu){const q=ds.qty||'A',S=state.per.UV,f=q==='A'?null:(pct(ds,y)?y.map(v=>v/100):y.slice());let v;
@@ -577,10 +595,10 @@ function proc(ds,opt={}){const S=state.per[ds.type];let x=ds.x.slice(),y=ds.y.sl
  const a=S.xmin===''?-Infinity:+S.xmin,b=S.xmax===''?Infinity:+S.xmax;
  if(isFinite(a)||isFinite(b)){const k=x.map((v,i)=>v>=a&&v<=b?i:-1).filter(i=>i>=0);x=k.map(i=>x[i]);y=k.map(i=>y[i])}
  if(x.length<5)return{x,y,base:null};
- if(ds.type==='XRD'&&S.ka2&&Math.abs(S.lambda-1.5406)<0.002)y=strip2(x,y);
+ if(ds.type==='XRD'&&S.ka2&&isCu(S.lambda))y=strip2(x,y);
  if(+S.smooth>1)y=sg(y,+S.smooth,+S.sgOrd||2);
  let base=null;if(S.base!=='none'){base=baseline(x,y,S);if(!(S.showBase&&!opt.fit)){y=y.map((v,i)=>v-base[i]);base=null}}
- if(S.norm!=='none'&&!(base)){let f=1,o=0;const mx=Math.max(...y),mn=Math.min(...y);
+ if(S.norm!=='none'&&!(base)){let f=1,o=0;const mx=amax(y),mn=amin(y);
   if(S.norm==='max')f=mx;else if(S.norm==='minmax'){o=mn;f=mx-mn}
   else if(S.norm==='area'){let A=0;for(let i=1;i<x.length;i++)A+=(y[i]+y[i-1])/2*(x[i]-x[i-1]);f=A}
   else if(S.norm==='at'&&S.normAt!==''){const c=+S.normAt,wd=(x[x.length-1]-x[0])*0.01;let m=-Infinity;for(let i=0;i<x.length;i++)if(Math.abs(x[i]-c)<=wd)m=Math.max(m,y[i]);f=isFinite(m)?m:interp(x,y,c)}
@@ -596,7 +614,7 @@ function refs(ph=curPhase(),T=state.type){if(!ph||T==='UV')return[];const S=stat
 
 /* ---------- peaks ---------- */
 function findPeaks(x,y,promPct){const n=x.length;if(n<7)return[];const ys=sg(y,Math.min(9,n-(n%2?0:1)),2);
- const mx=Math.max(...ys),mn=Math.min(...ys),thr=(promPct/100)*(mx-mn);const dx=(x[n-1]-x[0])/(n-1);
+ const mx=amax(ys),mn=amin(ys),thr=(promPct/100)*(mx-mn);const dx=(x[n-1]-x[0])/(n-1);
  const T=state.type,sep=T==='XRD'?0.12:T==='Raman'?4:(cur().unit==='eV'?0.02:4);const w=Math.max(2,Math.round(sep/dx)),W=w*6;const out=[];
  for(let i=1;i<n-1;i++){if(!(ys[i]>=ys[i-1]&&ys[i]>ys[i+1]))continue;let ok=true;for(let k=Math.max(0,i-w);k<=Math.min(n-1,i+w);k++)if(ys[k]>ys[i]){ok=false;break}if(!ok)continue;
   let lm=ys[i],rm=ys[i];for(let k=i;k>=Math.max(0,i-W);k--){if(ys[k]>ys[i])break;lm=Math.min(lm,ys[k])}for(let k=i;k<=Math.min(n-1,i+W);k++){if(ys[k]>ys[i])break;rm=Math.min(rm,ys[k])}
@@ -609,7 +627,7 @@ function peaksOf(ds){const p=proc(ds,{fit:true});return{p,pk:findPeaks(p.x,p.y,+
 const G4=4*Math.LN2;
 function shape(prof,x,h,c,w,eta){const u=(x-c)/w,g=Math.exp(-G4*u*u),l=1/(1+4*u*u);return h*(prof==='g'?g:prof==='l'?l:eta*l+(1-eta)*g)}
 function area(prof,h,w,eta){const ag=h*w*Math.sqrt(Math.PI/G4),al=h*w*Math.PI/2;return prof==='g'?ag:prof==='l'?al:eta*al+(1-eta)*ag}
-function fitPeaks(x,y,cfg){const n=x.length,K=cfg.centers.length,span=x[n-1]-x[0],xm=(x[0]+x[n-1])/2;const ymin=Math.min(...y),ymax=Math.max(...y),yr=ymax-ymin||1;
+function fitPeaks(x,y,cfg){const n=x.length,K=cfg.centers.length,span=x[n-1]-x[0],xm=(x[0]+x[n-1])/2;const ymin=amin(y),ymax=amax(y),yr=ymax-ymin||1;
  const p=[],lo=[],hi=[],fr=[],sc=[];const bg0=cfg.bg==='none'?0:ymin;
  for(const c of cfg.centers){const h=Math.max(interp(x,y,c)-bg0,yr*0.02);p.push(h,c,+cfg.w0||span/20,0.5);
   lo.push(0,cfg.cmode==='free'?x[0]:c-(+cfg.ctol),Math.max(span/n,1e-6),0);hi.push(yr*5,cfg.cmode==='free'?x[n-1]:c+(+cfg.ctol),span,1);
@@ -686,7 +704,7 @@ function draw(){
  if(state.view==='tauc'&&state.type==='UV'){drawTauc();return}
  const P=state.plot,S=cur(),n=list.length;let pr=list.map((d,i)=>({d,i,...proc(d)})).filter(o=>o.x.length);
  const order=P.rev?pr.slice().reverse():pr;
- let span=0;pr.forEach(o=>{const v=o.base?o.y:o.y;span=Math.max(span,Math.max(...v)-Math.min(...v,0))});
+ let span=0;pr.forEach(o=>{const v=o.base?o.y:o.y;span=Math.max(span,amax(v)-Math.min(amin(v),0))});
  const step=(+P.offset||0)/100*span;
  let xmin=Infinity,xmax=-Infinity;pr.forEach(o=>{xmin=Math.min(xmin,o.x[0]);xmax=Math.max(xmax,o.x[o.x.length-1])});
  const xr=[S.xmin!==''?+S.xmin:xmin,S.xmax!==''?+S.xmax:xmax];
@@ -707,7 +725,7 @@ function draw(){
  // peak labels on top curve
  if(P.labels&&rf.length){const top=P.mode==='panels'?order[0]:(P.mode==='stack'?(P.rev?order[0]:order[order.length-1]):order[0]);
   const det=findPeaks(top.x,top.y,+S.prom||4);const tol=+S.tol||0;const used=new Set();const k=rows.findIndex(r=>r.o===top||!r.o);const ax=rows[Math.max(0,k)].axk;
-  const ymax=Math.max(...top.y),ymin=Math.min(...top.y);
+  const ymax=amax(top.y),ymin=amin(top.y);
   const lab=[];rf.filter(r=>state.type!=='XRD'||r.I>=8).forEach(r=>{const p=nearest(det,r.x);if(!p||Math.abs(p.x-r.x)>tol||used.has(p))return;used.add(p);lab.push({p,r})});
   lab.sort((a,b)=>a.p.x-b.p.x);const gap=(xr[1]-xr[0])*0.035;const cl=[];lab.forEach(o=>{const g=cl[cl.length-1];if(state.type==='XRD'&&g&&o.p.x-g[g.length-1].p.x<gap)g.push(o);else cl.push([o])});
   cl.forEach(g=>{const yb=Math.max(...g.map(o=>interp(top.x,top.y,o.p.x)));g.forEach((o,j)=>{o.yb=yb;o.ys=4+j*((+P.fs||16)-2)})});
@@ -730,7 +748,7 @@ function drawFit(){const F=fits[state.type],R=F.res.find(r=>r.id===F.sel)||F.res
  lastFig={data:rows.flatMap(r=>r.traces),layout:L};Plotly.react(el,lastFig.data,L,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage','lasso2d','select2d']})}
 function hexA(h,a){const n=parseInt(h.slice(1),16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
 function updateStatus(list){const S=cur(),bits=[];bits.push('<b>'+list.length+'</b> of '+ofType().length+' '+tName()+' spectra shown');
- if(S.base!=='none')bits.push('baseline: '+({lin:'linear',poly:'polynomial',als:'ALS',snip:'SNIP'})[S.base]+(S.showBase?' (preview)':''));if(+S.smooth>1)bits.push('SG '+S.smooth+' pt');if(S.norm!=='none')bits.push('normalised');if(S.ka2&&state.type==='XRD')bits.push('Kα₂ stripped');
+ if(S.base!=='none')bits.push('baseline: '+({lin:'linear',poly:'polynomial',als:'ALS',snip:'SNIP'})[S.base]+(S.showBase?' (preview)':''));if(+S.smooth>1)bits.push('SG '+S.smooth+' pt');if(S.norm!=='none')bits.push('normalised');if(S.ka2&&state.type==='XRD')bits.push(isCu(S.lambda)?'Kα₂ stripped':'Kα₂ stripping needs a Cu source — not applied');
  if(list.some(d=>d.demo))bits.push('demo spectra are synthetic');$('#status').innerHTML=bits.join(' · ')}
 
 /* ---------- Tauc band gap ---------- */
@@ -811,6 +829,7 @@ function condUI(){const T=state.type,S=cur();
  $$('[data-pshow]').forEach(el=>{const [k,v]=el.dataset.pshow.split(':');el.classList.toggle('hide',String(state.plot[k])!==v)});
  $$('[data-fshow]').forEach(el=>{const [k,v]=el.dataset.fshow.split(':');el.classList.toggle('hide',String(S.fit[k])!==v)});
  $$('.types button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.type===T));
+ {const k=$('[data-s="ka2"]'),cu=T!=='XRD'||isCu(state.per.XRD.lambda);k.disabled=!cu;k.closest('label').title=cu?'':'Only for Cu Kα radiation';k.closest('label').style.opacity=cu?'':'.5'}
  const pr=[];if(S.base!=='none')pr.push('baseline');if(+S.smooth>1)pr.push('smoothed');if(S.norm!=='none')pr.push('normalised');$('#prSum').textContent=pr.join(', ');
  $('#vFit').disabled=!fits[T];const vw=state.view==='fit'&&fits[T]?'fit':state.view==='tauc'&&T==='UV'?'tauc':'data';
  $('#vData').setAttribute('aria-pressed',vw==='data');$('#vFit').setAttribute('aria-pressed',vw==='fit');$('#vTauc').setAttribute('aria-pressed',vw==='tauc')}
@@ -877,7 +896,7 @@ function guessType(f,x){if(/\.(xrdml|ras|uxd)$/i.test(f))return'XRD';const a=x[0
  if(b>160&&state.type==='XRD')return a<250||b>1200?'Raman':'PL';return state.type}
 let pending=[];
 async function handleFiles(files){pending=[];const errs=[];
- for(const f of files){try{const txt=await f.text();const parts=/\.xrdml$/i.test(f.name)?parseXRDML(txt):parseText(txt,f.name);const base=f.name.replace(/\.[^.]+$/,'');
+ for(const f of files){try{const txt=await readText(f);const parts=/\.xrdml$/i.test(f.name)?parseXRDML(txt):parseText(txt,f.name);const base=f.name.replace(/\.[^.]+$/,'');
   parts.forEach(p=>{const c=clean(p.x,p.y);const T=guessType(f.name,c.x);pending.push({file:f.name,name:base+(p.sub?' – '+p.sub:''),x:c.x,y:c.y,type:T,unit:T==='PL'?(c.x[c.x.length-1]<15?'eV':'nm'):undefined,qty:guessQty(f.name+' '+(p.sub||''),c.y)})})}
   catch(err){errs.push(f.name+': '+err.message)}}
  if(!pending.length){toast(errs[0]||'Nothing readable');return}
@@ -937,9 +956,10 @@ $('#bCRef').addEventListener('click',()=>{const d=dsById($('#fitDs').value);if(!
 $('#bCDet').addEventListener('click',()=>{const d=dsById($('#fitDs').value);if(!d)return toast('Show a spectrum first');const {x,y}=fitRange(d);const pk=findPeaks(x,y,+cur().prom||4);if(!pk.length)return toast('No peaks detected in range');setCenters(pk.map(p=>p.x))});
 function runFit(list){const S=cur(),F=S.fit,T=state.type;const centers=String(F.centers).split(/[,\s;]+/).map(Number).filter(v=>isFinite(v)&&v!==0);
  if(!centers.length)return toast('Enter at least one peak centre');if(!(+F.w0>0))return toast('Starting FWHM must be > 0');
- const res=[];for(const d of list){const {x,y}=fitRange(d);if(x.length<centers.length*4+3){toast('Too few points in range for '+d.name);continue}
-  const c=centers.filter(v=>v>=x[0]&&v<=x[x.length-1]);if(!c.length){toast('No centres inside the fit range');return}
+ const res=[],skip=[];for(const d of list){const {x,y}=fitRange(d);if(x.length<centers.length*4+3){skip.push(d.name+' (too few points in range)');continue}
+  const c=centers.filter(v=>v>=x[0]&&v<=x[x.length-1]);if(!c.length){skip.push(d.name+' (no centres inside its range)');continue}
   const fit=fitPeaks(x,y,{...F,centers:c});res.push({id:d.id,name:d.name,fit})}
+ if(skip.length)toast((res.length?'Not fitted: ':'Nothing fitted: ')+skip.join('; '));
  if(!res.length)return;fits[T]={res,sel:res[0].id,cfg:{...F}};state.view='fit';renderFit();condUI();draw()}
 $('#bFit').addEventListener('click',()=>{const d=dsById($('#fitDs').value);if(!d)return toast('Show a spectrum first');$('#bFit').disabled=true;setTimeout(()=>{try{runFit([d])}finally{$('#bFit').disabled=false}},20)});
 $('#bFitAll').addEventListener('click',()=>{if(!shown().length)return toast('Show spectra first');$('#bFitAll').disabled=true;setTimeout(()=>{try{runFit(shown())}finally{$('#bFitAll').disabled=false}},20)});
